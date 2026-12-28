@@ -1,0 +1,63 @@
+FALLBACK APPLICABILITY CHECK (source-only, no device claim)
+
+ZIP teilen button:
+228:                                Button("ZIP teilen") { prepareZip(source: url, wantsMail: false) }
+
+prepareZip wantsMail false:
+228:                                Button("ZIP teilen") { prepareZip(source: url, wantsMail: false) }
+
+ShareSheet UIActivityViewController:
+29:        UIActivityViewController(activityItems: urls, applicationActivities: nil)
+
+mailAttachmentLimit:
+Sources/ZipExport.swift:136:    static let mailAttachmentLimit = 20 * 1024 * 1024
+Sources/RoadSurveyApp.swift:277:                let attachment = (mailAvailable && size <= ZipExport.mailAttachmentLimit)
+ZipExport.mailAttachmentLimit == 20 * 1024 * 1024 == 20971520
+
+prepareZip mailAvailable / attachment / fallback:
+    private func prepareZip(source: URL, wantsMail: Bool) {
+        guard !recorder.isRecording, !recorder.requestingPermission, !zipBusy,
+              share == nil, recorder.sessions.contains(source) else { return }
+        zipBusy = true; exportError = nil; exportNotice = nil
+        let mailAvailable = wantsMail && MFMailComposeViewController.canSendMail()
+        DispatchQueue.global(qos: .userInitiated).async {
+            do {
+                let archive = try ZipExport.makeArchive(source: source)
+                let size = (try? archive.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? Int.max
+                // MailCompose accepts Data; keep memory bounded. Larger
+                // archives can still be passed as URLs to system sharing.
+                let attachment = (mailAvailable && size <= ZipExport.mailAttachmentLimit)
+                    ? (try? Data(contentsOf: archive, options: .mappedIfSafe)) : nil
+                DispatchQueue.main.async {
+                    zipBusy = false
+                    guard !recorder.isRecording else {
+                        ZipExport.discardTemporaryDirectory(archive.deletingLastPathComponent())
+                        exportError = "ZIP-Export beendet: Aufnahme aktiv."
+                        return
+                    }
+                    zipDirectory = archive.deletingLastPathComponent()
+                    if wantsMail && attachment == nil {
+                        exportNotice = "Mail nicht verfügbar oder ZIP zu groß für den direkten Mail-Entwurf. Bitte die Teilen-Funktion verwenden."
+                    }
+                    share = ExportItem(urls: [archive], mailData: attachment)
+
+canSendMail false returns UIActivityViewController:
+    func makeUIViewController(context: Context) -> UIViewController {
+        // Mail availability can change between the user's tap and presentation.
+        guard MFMailComposeViewController.canSendMail() else {
+            return UIActivityViewController(activityItems: [url], applicationActivities: nil)
+        }
+
+setToRecipients:
+ABSENT
+
+Produced ZIP size: 8387594 bytes
+20 MiB limit: 20971520 bytes
+ZIP size <= 20 MiB: YES
+Mail-composer applicability from size only: ZIP is within mailAttachmentLimit, so if Mail is available and the user chose ZIP per E-Mail, the composer path is size-eligible. ZIP teilen still uses ShareSheet/UIActivityViewController regardless.
+
+Explicit statements:
+- no actual iPhone share sheet
+- no email delivery
+- no recipient
+- no external email
