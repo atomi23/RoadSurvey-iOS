@@ -1,5 +1,6 @@
 import SwiftUI
 import UIKit
+import MessageUI
 
 @main
 struct RoadSurveyApp: App {
@@ -18,7 +19,9 @@ struct RoadSurveyApp: App {
 
 private struct ExportItem: Identifiable {
     let urls: [URL]
+    let mailData: Data?
     let id = UUID()
+    init(urls: [URL], mailData: Data? = nil) { self.urls = urls; self.mailData = mailData }
 }
 private struct ShareSheet: UIViewControllerRepresentable {
     let urls: [URL]
@@ -26,6 +29,43 @@ private struct ShareSheet: UIViewControllerRepresentable {
         UIActivityViewController(activityItems: urls, applicationActivities: nil)
     }
     func updateUIViewController(_ controller: UIActivityViewController, context: Context) {}
+}
+
+private struct MailComposeSheet: UIViewControllerRepresentable {
+    let url: URL
+    let data: Data
+    let onFinish: (String, Bool) -> Void
+
+    final class Coordinator: NSObject, MFMailComposeViewControllerDelegate {
+        let onFinish: (String, Bool) -> Void
+        init(onFinish: @escaping (String, Bool) -> Void) { self.onFinish = onFinish }
+        func mailComposeController(_ controller: MFMailComposeViewController,
+                                   didFinishWith result: MFMailComposeResult, error: Error?) {
+            switch result {
+            case .sent: onFinish("Mail an die Mail-App zur Übermittlung übergeben.", false)
+            case .saved: onFinish("Mail-Entwurf gespeichert.", false)
+            case .cancelled: onFinish("Mail verworfen.", false)
+            case .failed: onFinish("Mail konnte nicht übergeben werden.", true)
+            @unknown default: onFinish("Mail-Status nicht bestätigt.", true)
+            }
+        }
+    }
+
+    func makeCoordinator() -> Coordinator { Coordinator(onFinish: onFinish) }
+    func makeUIViewController(context: Context) -> UIViewController {
+        // Mail availability can change between the user's tap and presentation.
+        guard MFMailComposeViewController.canSendMail() else {
+            return UIActivityViewController(activityItems: [url], applicationActivities: nil)
+        }
+        let composer = MFMailComposeViewController()
+        composer.mailComposeDelegate = context.coordinator
+        composer.setSubject("RoadSurvey Messfahrt")
+        composer.setMessageBody("Im Anhang befindet sich die ausgewählte Messdatei als ZIP. Sie enthält Standortdaten.", isHTML: false)
+        composer.addAttachmentData(data, mimeType: "application/zip", fileName: url.lastPathComponent)
+        // No preset recipient and no automatic send: user manages both in Mail.
+        return composer
+    }
+    func updateUIViewController(_ controller: UIViewController, context: Context) {}
 }
 
 private struct OBDDiscoveryView: View {
@@ -77,6 +117,9 @@ struct SurveyView: View {
     @State private var share: ExportItem?
     @State private var splitDirectory: URL?
     @State private var exportError: String?
+    @State private var exportNotice: String?
+    @State private var zipDirectory: URL?
+    @State private var zipBusy = false
     private var elapsed: String {
         let seconds = Int(recorder.duration)
         return String(format: "%02d:%02d:%02d", seconds / 3600, (seconds / 60) % 60, seconds % 60)
@@ -114,7 +157,7 @@ struct SurveyView: View {
                             .font(.footnote).foregroundStyle(.secondary)
                     }
                     OBDDiscoveryView(obd: recorder.obd)
-                        .disabled(recorder.isRecording || recorder.requestingPermission)
+                        .disabled(recorder.isRecording || recorder.requestingPermission || zipBusy)
                     VStack(spacing: 12) {
                         Text(elapsed)
                             .font(.system(size: 42, weight: .semibold, design: .monospaced))
@@ -139,7 +182,7 @@ struct SurveyView: View {
                     }
                     .buttonStyle(.borderedProminent)
                     .tint(recorder.isRecording ? .red : .teal)
-                    .disabled(recorder.requestingPermission)
+                    .disabled(recorder.requestingPermission || zipBusy)
                     VStack(alignment: .leading, spacing: 6) {
                         Label("Vor der Fahrt starten, erst im Stand stoppen.", systemImage: "exclamationmark.triangle")
                             .font(.footnote.weight(.semibold))
@@ -151,6 +194,7 @@ struct SurveyView: View {
 
                     Divider()
                     Text("Gespeicherte Messungen").font(.headline)
+                    if zipBusy { ProgressView("ZIP wird lokal erstellt …").accessibilityLabel("ZIP wird lokal erstellt") }
                     if recorder.sessions.isEmpty {
                         Text("Noch keine Messung gespeichert.").foregroundStyle(.secondary)
                     }
@@ -181,11 +225,18 @@ struct SurveyView: View {
                                 } label: {
                                     Text("Teilen in Teilen").font(.caption)
                                 }.buttonStyle(.bordered)
+                                Button("ZIP teilen") { prepareZip(source: url, wantsMail: false) }
+                                    .buttonStyle(.bordered)
+                                    .accessibilityHint("Erstellt lokal ein ZIP und öffnet die Teilen-Funktion.")
+                                Button("ZIP per E-Mail") { prepareZip(source: url, wantsMail: true) }
+                                    .buttonStyle(.bordered)
+                                    .accessibilityHint("Öffnet einen Mail-Entwurf mit ZIP-Anhang. Empfänger und Senden bestimmst du.")
                             }
                         }
                     }
-                    .disabled(recorder.isRecording || recorder.requestingPermission)
+                    .disabled(recorder.isRecording || recorder.requestingPermission || zipBusy)
                     if let exportError = exportError { Text(exportError).font(.footnote).foregroundStyle(.red) }
+                    if let exportNotice = exportNotice { Text(exportNotice).font(.footnote).foregroundStyle(.secondary) }
                 }.padding(20)
             }
             .navigationTitle("ASPHALT · Survey")
@@ -195,7 +246,55 @@ struct SurveyView: View {
                     try? FileManager.default.removeItem(at: directory)
                     splitDirectory = nil
                 }
-            }) { item in ShareSheet(urls: item.urls) }
+                if let directory = zipDirectory {
+                    ZipExport.discardTemporaryDirectory(directory)
+                    zipDirectory = nil
+                }
+            }) { item in
+                if let data = item.mailData, let url = item.urls.first {
+                    MailComposeSheet(url: url, data: data) { message, failed in
+                        if failed { exportError = message } else { exportNotice = message }
+                        share = nil
+                    }
+                } else {
+                    ShareSheet(urls: item.urls)
+                }
+            }
+        }
+    }
+
+    private func prepareZip(source: URL, wantsMail: Bool) {
+        guard !recorder.isRecording, !recorder.requestingPermission, !zipBusy,
+              share == nil, recorder.sessions.contains(source) else { return }
+        zipBusy = true; exportError = nil; exportNotice = nil
+        let mailAvailable = wantsMail && MFMailComposeViewController.canSendMail()
+        DispatchQueue.global(qos: .userInitiated).async {
+            do {
+                let archive = try ZipExport.makeArchive(source: source)
+                let size = (try? archive.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? Int.max
+                // MailCompose accepts Data; keep memory bounded. Larger
+                // archives can still be passed as URLs to system sharing.
+                let attachment = (mailAvailable && size <= ZipExport.mailAttachmentLimit)
+                    ? (try? Data(contentsOf: archive, options: .mappedIfSafe)) : nil
+                DispatchQueue.main.async {
+                    zipBusy = false
+                    guard !recorder.isRecording else {
+                        ZipExport.discardTemporaryDirectory(archive.deletingLastPathComponent())
+                        exportError = "ZIP-Export beendet: Aufnahme aktiv."
+                        return
+                    }
+                    zipDirectory = archive.deletingLastPathComponent()
+                    if wantsMail && attachment == nil {
+                        exportNotice = "Mail nicht verfügbar oder ZIP zu groß für den direkten Mail-Entwurf. Bitte die Teilen-Funktion verwenden."
+                    }
+                    share = ExportItem(urls: [archive], mailData: attachment)
+                }
+            } catch {
+                DispatchQueue.main.async {
+                    zipBusy = false
+                    exportError = "ZIP-Export fehlgeschlagen: " + error.localizedDescription
+                }
+            }
         }
     }
 

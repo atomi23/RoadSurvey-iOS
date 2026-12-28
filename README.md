@@ -1,4 +1,4 @@
-# ASPHALT Survey 1.3.0 – private iPhone Messfahrt
+# ASPHALT Survey 1.4.0 – private iPhone Messfahrt
 iOS 16+, eigenständige SwiftUI App. Kein Zugriff auf Filamentlager oder auf das laufende Spiel. Keine Serververbindung, keine Analyse- oder Werbe-SDKs, kein Kamera-/Mikrofonzugriff, keine automatische Freigabe und keine private Route im Sourcecode.
 
 ## Benutzung
@@ -52,3 +52,9 @@ Herstellerreferenz: https://www.vgatemall.com/products-detail/i-23/
 ELM327-Datenblatt (Prompt-/Antwortframing und persistente Protokolleinstellung): https://elmelectronics.com/wp-content/uploads/2020/05/ELM327DSL.pdf
 Apple BLE GATT APIs: https://developer.apple.com/documentation/corebluetooth/cbperipheral
 Native 1.3-Kompilierung, tatsächliche FD+-Kommunikation und Hintergrundmessung stehen noch zur Geräteprüfung aus. Die 1.2-UUID-Erkennung beweist nicht schon eine erfolgreiche OBD-Datenantwort.
+## 1.4: ZIP und E-Mail ohne manuelles Packen
+- Nach Ende der Messfahrt in „Gespeicherte Messungen“ die Datei auswählen. **ZIP teilen** erzeugt lokal ein ZIP in einem neuen privaten temporären Ordner und öffnet die iOS-Teilen-Funktion. **ZIP per E-Mail** erzeugt dasselbe ZIP und öffnet, sofern Mail eingerichtet ist, einen Mail-Entwurf mit neutralem Betreff und ZIP-Anhang. Die Empfängeradresse wird nicht vorgegeben oder gespeichert; Empfänger auswählen und selbst auf Senden tippen. Bei nicht verfügbarer Mail-App oder ZIP größer als 20 MiB wird die Teilen-Funktion mit der ZIP-Datei angeboten. Größenlimits des Mail-Anbieters können niedriger sein; alternativ bisherigen Teilexport verwenden.
+- Das ZIP enthält exakt die ausgewählte Original-CSV sowie manifest.json mit ursprünglichem Dateinamen, Bytezahl, SHA-256 und CRC32. Es wird verlustfrei nach ZIP-Standard (raw DEFLATE, 64-KiB-Streaming, begrenzt auf 128 MiB Eingang/140 MiB ZIP) komprimiert. Die Original-CSV bleibt unangetastet, auch bei Fehler oder Abbruch. Temporäres ZIP ist unter iOS durch Dateischutz abgesichert und wird nach Schließen des Freigabedialogs entfernt. Es gibt keine automatische Übertragung; die Datei enthält private Standortdaten und wird erst durch die bewusste Freigabe an eine ausgewählte App übergeben.
+- Raw-CSV-Teilen und verlustfreier 4-MB-Teilexport bleiben wie bisher verfügbar. GPS, Bewegungsaufzeichnung und OBD-Sicherheitslogik sind unverändert.
+- Neu: Der native Mac-Build erzeugt eine ausschließlich synthetische CSV, prüft ZIP-Komprimierung, Größenbegrenzung, Fehlerbereinigung, sichere Namen/Dateitypen, Originalidentität und entpackt per unzip. cmp vergleicht jeden Byteinhalt, SHA256 und CRC32 werden gegen die Manifestdatei geprüft; DEFLATE wird als Archivmethode kontrolliert. Keine echten Messdaten werden verwendet. Die Mail-Oberfläche und tatsächlichen iPhone-Dateischutz/Sendevorgang muss der Nutzer am Gerät prüfen; die App behauptet keine Zustellung.
+Apple-Referenzen: https://developer.apple.com/documentation/compression/compression_zlib (raw DEFLATE), https://developer.apple.com/documentation/compression/outputfilter, https://developer.apple.com/documentation/messageui/mfmailcomposeviewcontroller

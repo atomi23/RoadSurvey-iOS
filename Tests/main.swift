@@ -147,4 +147,67 @@ assertThat(delivery.begin(generation: generation, pid: .speed, sentAt: 1), "next
 assertThat(deliveryRejected(delivery.ack(generation: otherGeneration, success: true, now: 1.2)), "wrong connection generation rejected")
 assertThat(delivery.begin(generation: generation, pid: .speed, sentAt: 1), "next test begin")
 assertThat(!delivery.begin(generation: generation, pid: .rpm, sentAt: 1.1) && !delivery.isActive, "overlapping request fails closed")
-print("\(count) Swift pure math/CSV/OBD assertions passed")
+// Native ZIP contract uses only a generated synthetic recording, never a user session.
+func expectZipFailure(_ label: String, _ work: () throws -> URL) {
+    do { _ = try work(); assertThat(false, label) }
+    catch { assertThat(true, label) }
+}
+if let testDirPath = ProcessInfo.processInfo.environment["ROAD_SURVEY_ZIP_TEST_DIR"] {
+    do {
+        let testDir = URL(fileURLWithPath: testDirPath, isDirectory: true)
+        let fm = FileManager.default
+        let source = testDir.appendingPathComponent("RoadSurvey-synthetic.csv")
+        var data = Data("schema,kind,note\r\n".utf8)
+        for i in 0..<90_000 {
+            data.append(Data("2,sample,synthetic-\(i % 23)-ä\r\n".utf8))
+        }
+        try data.write(to: source, options: .withoutOverwriting)
+        let archive = try ZipExport.makeArchive(source: source, stagingRoot: testDir)
+        let archiveSize = try archive.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? Int.max
+        assertThat(archiveSize > 0 && archiveSize < data.count, "ZIP compressed multi-chunk fixture")
+        assertThat(try Data(contentsOf: source) == data, "original byte-identical after ZIP")
+        let fixture = testDir.appendingPathComponent("fixture.zip")
+        try fm.copyItem(at: archive, to: fixture)
+        let repeated = try ZipExport.makeArchive(source: source, stagingRoot: testDir)
+        assertThat(repeated != archive, "repeat export uses fresh directory")
+        assertThat(try Data(contentsOf: source) == data, "repeat original unchanged")
+        expectZipFailure("source limit failure") {
+            try ZipExport.makeArchive(source: source, stagingRoot: testDir, maxSourceBytes: 32)
+        }
+        let foldersBefore = try fm.contentsOfDirectory(atPath: testDir.path).filter { $0.hasPrefix("RoadSurveyZip-") }.count
+        expectZipFailure("archive size cap failure") {
+            try ZipExport.makeArchive(source: source, stagingRoot: testDir, maxArchiveBytes: 32)
+        }
+        let foldersAfter = try fm.contentsOfDirectory(atPath: testDir.path).filter { $0.hasPrefix("RoadSurveyZip-") }.count
+        assertThat(foldersBefore == foldersAfter, "failed archive cleaned, no stale partial")
+        let fake = testDir.appendingPathComponent("other.csv")
+        try Data("test".utf8).write(to: fake, options: .withoutOverwriting)
+        expectZipFailure("reject unrelated file name") { try ZipExport.makeArchive(source: fake, stagingRoot: testDir) }
+        let empty = testDir.appendingPathComponent("RoadSurvey-empty.csv")
+        try Data().write(to: empty, options: .withoutOverwriting)
+        expectZipFailure("reject empty recording") { try ZipExport.makeArchive(source: empty, stagingRoot: testDir) }
+        let directory = testDir.appendingPathComponent("RoadSurvey-folder.csv", isDirectory: true)
+        try fm.createDirectory(at: directory, withIntermediateDirectories: false)
+        expectZipFailure("reject directory") { try ZipExport.makeArchive(source: directory, stagingRoot: testDir) }
+        let link = testDir.appendingPathComponent("RoadSurvey-link.csv")
+        try fm.createSymbolicLink(at: link, withDestinationURL: source)
+        expectZipFailure("reject symlink") { try ZipExport.makeArchive(source: link, stagingRoot: testDir) }
+        expectZipFailure("missing source") {
+            try ZipExport.makeArchive(source: testDir.appendingPathComponent("RoadSurvey-absent.csv"), stagingRoot: testDir)
+        }
+        expectZipFailure("invalid destination") { try ZipExport.makeArchive(source: source, stagingRoot: fake) }
+        let restricted = testDir.appendingPathComponent("RoadSurvey-restricted.csv")
+        try Data("test".utf8).write(to: restricted, options: .withoutOverwriting)
+        try fm.setAttributes([.posixPermissions: 0o000], ofItemAtPath: restricted.path)
+        if !fm.isReadableFile(atPath: restricted.path) {
+            expectZipFailure("unreadable source") { try ZipExport.makeArchive(source: restricted, stagingRoot: testDir) }
+        } else {
+            print("SKIP unreadable-source test: runner can read mode 000")
+        }
+        try fm.setAttributes([.posixPermissions: 0o600], ofItemAtPath: restricted.path)
+        assertThat(try Data(contentsOf: source) == data, "all failure paths leave original byte-identical")
+    } catch { fatalError("ZIP contract fixture failed: \(error)") }
+} else {
+    fatalError("ROAD_SURVEY_ZIP_TEST_DIR missing; build-ios.sh supplies isolated native fixture path")
+}
+print("\(count) Swift math/CSV/OBD/ZIP assertions passed")
