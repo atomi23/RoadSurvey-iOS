@@ -3,7 +3,7 @@ set -euo pipefail
 cd "$(dirname "$0")"
 out="${RUNNER_TEMP:-/tmp}/RoadSurvey-build"
 mkdir -p "$out" "$out/Payload"
-swiftc Sources/RoadMath.swift Tests/main.swift -o "$out/math-tests"
+swiftc Sources/RoadMath.swift Sources/OBDMode01.swift Tests/main.swift -o "$out/math-tests"
 "$out/math-tests"
 xcodebuild -project RoadSurvey.xcodeproj -scheme RoadSurvey -configuration Release -sdk iphoneos \
   -destination 'generic/platform=iOS' -derivedDataPath "$out/DD" \

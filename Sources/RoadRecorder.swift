@@ -19,6 +19,7 @@ final class RoadRecorder: NSObject, ObservableObject, CLLocationManagerDelegate 
     @Published private(set) var fileBytes = 0
     @Published private(set) var sessions: [URL] = []
 
+    let obd = OBDDiscovery()
     private let motion = CMMotionManager()
     private let location = CLLocationManager()
     private var writer: SessionWriter?
@@ -99,6 +100,10 @@ final class RoadRecorder: NSObject, ObservableObject, CLLocationManagerDelegate 
         do {
             let session = try SessionWriter(mode: chosen)
             writer = session
+            let obdStatus = obd.beginSurvey()
+            try session.append(kind: "obd_status", epoch: Date().timeIntervalSince1970,
+                uptime: ProcessInfo.processInfo.systemUptime,
+                values: ["note": obdStatus, "obd_quality": obdStatus == "not_requested" ? "not_requested" : "not_recording_unverified_transport"])
             nMotion = 0; nGPS = 0; nCandidate = 0
             motionCount = 0; gpsCount = 0; candidateCount = 0
             duration = 0; fileBytes = session.bytes
@@ -116,6 +121,7 @@ final class RoadRecorder: NSObject, ObservableObject, CLLocationManagerDelegate 
             startMotion(session: session)
             location.startUpdatingLocation()
         } catch {
+            obd.endSurvey()
             writer = nil
             status = "Aufnahme konnte nicht starten: " + error.localizedDescription
             refreshSessions()
@@ -239,6 +245,7 @@ final class RoadRecorder: NSObject, ObservableObject, CLLocationManagerDelegate 
 
     // A lifecycle transition does not establish that the screen was physically locked.
     func sceneChanged(_ phase: ScenePhase) {
+        if phase == .background && !isRecording { obd.suspendProbe() }
         guard let session = writer, isRecording else { return }
         let name: String
         switch phase {
@@ -283,6 +290,7 @@ final class RoadRecorder: NSObject, ObservableObject, CLLocationManagerDelegate 
         requestingPermission = false
         guard isRecording, let session = writer else { return }
         isRecording = false
+        obd.endSurvey()
         motion.stopDeviceMotionUpdates()
         location.stopUpdatingLocation()
         location.allowsBackgroundLocationUpdates = false

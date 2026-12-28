@@ -17,20 +17,54 @@ struct RoadSurveyApp: App {
 }
 
 private struct ExportItem: Identifiable {
-    let url: URL
-    var id: URL { url }
+    let urls: [URL]
+    let id = UUID()
 }
 private struct ShareSheet: UIViewControllerRepresentable {
-    let url: URL
+    let urls: [URL]
     func makeUIViewController(context: Context) -> UIActivityViewController {
-        UIActivityViewController(activityItems: [url], applicationActivities: nil)
+        UIActivityViewController(activityItems: urls, applicationActivities: nil)
     }
     func updateUIViewController(_ controller: UIActivityViewController, context: Context) {}
+}
+
+private struct OBDDiscoveryView: View {
+    @ObservedObject var obd: OBDDiscovery
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("OBD/Bluetooth · optional").font(.headline)
+            Text(obd.status).font(.footnote).foregroundStyle(.secondary)
+            HStack {
+                Button("vLinker FD+ suchen") { obd.scan() }.buttonStyle(.bordered)
+                    .disabled(obd.busy)
+                Button("Abbrechen") { obd.stopProbe() }.buttonStyle(.bordered)
+            }
+            ForEach(obd.candidates) { device in
+                Button("Verbinden: " + device.name) { obd.select(device.id) }
+                    .buttonStyle(.bordered)
+            }
+            if !obd.services.isEmpty {
+                Button("GATT-Liste kopieren") {
+                    UIPasteboard.general.string = obd.services.joined(separator: "\n")
+                }.buttonStyle(.bordered)
+                DisclosureGroup("Tatsächlich gefundene GATT-Merkmale") {
+                    ForEach(Array(obd.services.enumerated()), id: \.offset) { item in
+                        Text(item.element).font(.caption2.monospaced()).textSelection(.enabled)
+                    }
+                }
+            }
+            Text("Nur im Stand: Diese Version ermittelt das Adapterprofil; noch keine OBD-Messwerte. GPS und Bewegung funktionieren ohne Adapter.")
+                .font(.caption).foregroundStyle(.secondary)
+        }
+    }
 }
 
 struct SurveyView: View {
     @ObservedObject var recorder: RoadRecorder
     @State private var share: ExportItem?
+    @State private var splitDirectory: URL?
+    @State private var exportError: String?
     private var elapsed: String {
         let seconds = Int(recorder.duration)
         return String(format: "%02d:%02d:%02d", seconds / 3600, (seconds / 60) % 60, seconds % 60)
@@ -67,6 +101,8 @@ struct SurveyView: View {
                         Text(recorder.mode.detail)
                             .font(.footnote).foregroundStyle(.secondary)
                     }
+                    OBDDiscoveryView(obd: recorder.obd)
+                        .disabled(recorder.isRecording || recorder.requestingPermission)
                     VStack(spacing: 12) {
                         Text(elapsed)
                             .font(.system(size: 42, weight: .semibold, design: .monospaced))
@@ -97,7 +133,7 @@ struct SurveyView: View {
                             .font(.footnote.weight(.semibold))
                         Text("Display darf gesperrt werden. Standort läuft mit iOS-Anzeige weiter; Bewegung erfasst nur, solange iOS Daten liefert. Lücken stehen in der CSV. App nicht beenden. *Stöße sind Kandidaten, keine nachgewiesenen Schlaglöcher.")
                             .font(.footnote).foregroundStyle(.secondary)
-                        Text("Alle Daten bleiben lokal. Nur „Teilen“ exportiert die gewählte CSV mit Standortdaten.")
+                        Text("Alle Daten bleiben lokal. Die CSV mit Standortdaten wird nur bewusst geteilt.")
                             .font(.footnote).foregroundStyle(.secondary)
                     }
 
@@ -116,19 +152,38 @@ struct SurveyView: View {
                                     .font(.caption).foregroundStyle(.secondary)
                             }
                             Spacer()
-                            Button {
-                                share = ExportItem(url: url)
-                            } label: {
-                                Label("Teilen", systemImage: "square.and.arrow.up").font(.subheadline)
-                            }.buttonStyle(.bordered)
+                            VStack(alignment: .trailing) {
+                                Button {
+                                    share = ExportItem(urls: [url])
+                                } label: {
+                                    Label("Teilen", systemImage: "square.and.arrow.up").font(.subheadline)
+                                }.buttonStyle(.bordered)
+                                Button {
+                                    do {
+                                        let urls = try SplitExport.makeParts(source: url)
+                                        splitDirectory = urls.first?.deletingLastPathComponent()
+                                        share = ExportItem(urls: urls)
+                                    } catch {
+                                        exportError = "Teilexport fehlgeschlagen: " + error.localizedDescription
+                                    }
+                                } label: {
+                                    Text("Teilen in Teilen").font(.caption)
+                                }.buttonStyle(.bordered)
+                            }
                         }
                     }
                     .disabled(recorder.isRecording || recorder.requestingPermission)
+                    if let exportError = exportError { Text(exportError).font(.footnote).foregroundStyle(.red) }
                 }.padding(20)
             }
             .navigationTitle("ASPHALT · Survey")
             .navigationBarTitleDisplayMode(.inline)
-            .sheet(item: $share) { item in ShareSheet(url: item.url) }
+            .sheet(item: $share, onDismiss: {
+                if let directory = splitDirectory {
+                    try? FileManager.default.removeItem(at: directory)
+                    splitDirectory = nil
+                }
+            }) { item in ShareSheet(urls: item.urls) }
         }
     }
 

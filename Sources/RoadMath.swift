@@ -57,7 +57,8 @@ enum SurveyCSV {
         "rot_x_rad_s", "rot_y_rad_s", "rot_z_rad_s",
         "quat_x", "quat_y", "quat_z", "quat_w", "vertical_g", "impact_candidate",
         "latitude_deg", "longitude_deg", "altitude_m", "h_accuracy_m", "v_accuracy_m",
-        "speed_m_s", "course_deg", "speed_accuracy_m_s", "course_accuracy_deg", "gps_quality"
+        "speed_m_s", "course_deg", "speed_accuracy_m_s", "course_accuracy_deg", "gps_quality",
+        "obd_pid", "obd_requested_epoch_s", "obd_received_epoch_s", "obd_raw", "obd_value", "obd_unit", "obd_quality"
     ]
     static func number(_ value: Double?) -> String {
         guard let value = value, value.isFinite else { return "" }
@@ -76,7 +77,7 @@ enum SurveyCSV {
     static func row(kind: String, session: UUID, mode: SurveyMode,
                     epoch: Double, uptime: Double?, values: [String: String] = [:]) -> String {
         var fields = values
-        fields["schema"] = "1"
+        fields["schema"] = "2"
         fields["kind"] = kind
         fields["session_id"] = session.uuidString
         fields["mode"] = mode.rawValue

@@ -1,4 +1,4 @@
-# ASPHALT Survey 1.1.0 – private iPhone Messfahrt
+# ASPHALT Survey 1.2.0 – private iPhone Messfahrt
 iOS 16+, eigenständige SwiftUI App. Kein Zugriff auf Filamentlager oder auf das laufende Spiel. Keine Serververbindung, keine Analyse- oder Werbe-SDKs, kein Kamera-/Mikrofonzugriff, keine automatische Freigabe und keine private Route im Sourcecode.
 
 ## Benutzung
@@ -8,7 +8,7 @@ iOS 16+, eigenständige SwiftUI App. Kein Zugriff auf Filamentlager oder auf das
 - CSV in „Gespeicherte Messungen“ auswählen und bewusst teilen. Die Datei enthält sensible Standortdaten; sie bleibt bis zur Freigabe ausschließlich in der App. App-Daten sind von iCloud-Backup ausgeschlossen. Keine Löschaktion oder Cloud-Konto nötig.
 
 ## Datenformat
-Ein CSV pro Session, Schema 1; Dateiname enthält UTC-Start und zufällige Session-ID. Dezimalpunkt unabhängig von Systemsprache.
+Ein CSV pro Session, Schema 2 (Schema 1 bleibt unverändert lesbar; neue OBD-Spalten nur am Ende); Dateiname enthält UTC-Start und zufällige Session-ID. Dezimalpunkt unabhängig von Systemsprache.
 - start/stop: Metadaten und Endgrund. Ein Absturz kann die STOP-Zeile fehlen lassen; bereits geschriebenes CSV bleibt sichtbar.
 - motion: CMMotionManager fordert 50 Hz an. Tatsächlicher monotonic sensor timestamp in uptime_s, epoch_s aus einmaligem Session-Zeitabgleich (geschätzt); userAcceleration und gravity in g, Drehgeschwindigkeit in rad/s, Quaternion der Orientierung; vertical_g = negative Projektion der User-Beschleunigung auf Gravity.
 - scene_inactive, scene_background, scene_active: beobachtete App-Zustände (nicht gleichbedeutend mit einer physischen Displaysperre); sofortiger Schreibabgleich. motion_gap / gps_gap: tatsächliche Zeitspanne zwischen Messpunkten über 0,1 s bzw. 5 s; tail kennzeichnet letzte Lücken zum bewussten Stopp. motion_error: vorübergehende Sensorstörung; GPS läuft weiter. Die Spalten bleiben Schema 1; keine Messwerte werden erfunden.
@@ -26,3 +26,13 @@ Unter Windows kann `powershell -ExecutionPolicy Bypass -File Tests/Check-Contrac
 2. Aufnahme im Stand stoppen: danach darf iOS keine laufende App-Standortnutzung anzeigen. CSV teilen und Zeitstempel im Sperrintervall, scene_* sowie gap-Zeilen kontrollieren. Flugmodus/Berechtigungsentzug getrennt testen; der Stop muss die Standortaufnahme beenden.
 3. Ein Absturz/erzwungenes Beenden kann die STOP-Zeile verhindern; vorhandene Daten bleiben lokal, kein automatisches Wiederanlaufen. 50 Hz und lückenlose Messung im Hintergrund sind erst am physischen Gerät prüfbar.
 Apple-Referenzen: https://developer.apple.com/documentation/corelocation/cllocationmanager/allowsbackgroundlocationupdates und https://developer.apple.com/documentation/corelocation/cllocationmanager/showsbackgroundlocationindicator
+## 1.2: vLinker FD+ / OBD (sichere Geräteerkennung, Messung noch HOLD)
+- Nur im geparkten Fahrzeug "vLinker FD+ suchen" antippen, Bluetooth-Zugriff erlauben und den eigenen Adapter ausdrücklich auswählen. Tatsächlich angebotene Service-/Characteristic-UUIDs und Eigenschaften erscheinen in der aufklappbaren Liste. Keine eindeutige Geräte-ID oder der Gerätename werden in die Fahrtdatei geschrieben.
+- Der Hersteller bestätigt iOS-BLE und OBD-II, dokumentiert auf den eingesehenen FD+-Seiten jedoch keine eindeutige GATT-Sende-/Empfangszuordnung. Kein Ratespiel: diese Version sendet **keine OBD- oder AT-Befehle** und liest keine Characteristic-Werte. Die Verbindung endet nach der Erkennung, Timeout, Abbruch oder Fahrtbeginn; GPS und Bewegungsdaten funktionieren unverändert. Im CSV steht eine obd_status-Zeile mit dem wirklichen Erkennungsstatus, keine erfundenen Fahrzeugdaten. Die GATT-Liste dient dazu, den exakten FD+-Transport in einem späteren geprüften Schritt zu bestätigen.
+- Bereits vorhanden ist eine isolierte, noch nicht live verbundene Mode-01-Abfrageplanung und Auswertung: Unterstützungsbitmap PID 00 zuerst, nur unterstützte PIDs für Geschwindigkeit, Drehzahl, Drosselklappe, Motorlast, Kühlmittel. Höchstens 2 Requests/s, ein offener Request, 2 s Timeout; kein Wiederanlaufen nach Stop, keine VIN/Fehlerspeicher-/Herstellerbefehle, kein Raw-CAN. Keine Fahrzeugsteuerung. Die tatsächliche FD+-Protokollfreigabe und iPhone-Prüfung sind zwingend offen.
+- Hersteller: https://www.vgatemall.com/products-detail/i-23/ ; iOS-Anleitung https://forum.vgatemall.com/showthread.php?tid=265 .
+- Apple: https://developer.apple.com/documentation/corebluetooth/cbcentralmanager und https://developer.apple.com/library/archive/documentation/NetworkingInternetWeb/Conceptual/CoreBluetooth_concepts/CoreBluetoothBackgroundProcessingForIOSApps/PerformingTasksWhileYourAppIsInTheBackground.html .
+- Geräteprüfung im Stand: Suchlauf starten, eigenen FD+ antippen, „GATT-Liste kopieren“ antippen und die kopierte Liste ohne Gerätekennung bewusst mitsenden, Ende der Verbindung bestätigen. Danach Aufnahme starten/stoppen und CSV auf obd_status statt Fahrzeugmesswerte prüfen. Kein Live-Adaptertest durch die Entwickler erfolgt.
+
+## 1.2: Große Fahrtdateien mobil teilen
+"Teilen" exportiert wie bisher die Original-CSV. "Teilen in Teilen" erzeugt lokal verlustfreie Dateien von höchstens 4.000.000 Bytes je Teil und eine JSON-Manifestdatei mit Bytezahl und SHA-256 pro Teil sowie für die gesamte ursprüngliche CSV. Alle Teile plus Manifest mit der iOS-Teilen-Funktion bewusst versenden. Die Teile sind in Manifestreihenfolge byteweise zusammenzufügen und zu prüfen; der ursprüngliche CSV-Inhalt bleibt unverändert. Dateien bevorzugt an Zeilengrenzen getrennt. Exportteile werden nach Schließen des Freigabedialogs entfernt; die Original-CSV bleibt. Keine automatische Übertragung. Native Geräteprüfung des Teilexports steht aus.
