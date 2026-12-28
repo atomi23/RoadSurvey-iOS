@@ -1,0 +1,69 @@
+===== uname -a =====
+Darwin Grok-Build.local 25.6.0 Darwin Kernel Version 25.6.0: Fri Jul 31 19:16:43 PDT 2026; root:xnu-12377.161.14~5/RELEASE_ARM64_VMAPPLE arm64
+===== uname -m =====
+arm64
+===== xcodebuild -version =====
+Xcode 27.2
+Build version 27B52
+===== xcrun --sdk iphoneos --show-sdk-path =====
+/Applications/Xcode-27.2.app/Contents/Developer/Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS27.2.sdk
+===== xcrun --sdk iphoneos --show-sdk-version =====
+27.2
+===== git rev-parse HEAD (source, before receipts branch) =====
+42904c7af4f677860e2a20add20056b4e6c87baf
+===== git rev-parse origin/build/roadsurvey-v1.1.0 =====
+42904c7af4f677860e2a20add20056b4e6c87baf
+===== test line =====
+28 Swift pure math/CSV assertions passed
+===== BUILD SUCCEEDED =====
+** BUILD SUCCEEDED **
+===== EXIT_CODE =====
+EXIT_CODE=0
+===== ls IPA =====
+-rw-r--r--  1 lume  wheel  115921 Dec 28 09:06 /tmp/RoadSurvey-build/RoadSurvey-unsigned.ipa
+-rw-r--r--  1 lume  wheel     112 Dec 28 09:06 /tmp/RoadSurvey-build/RoadSurvey-unsigned.ipa.sha256
+===== unzip -t =====
+Archive:  /tmp/RoadSurvey-build/RoadSurvey-unsigned.ipa
+    testing: Payload/                 OK
+    testing: Payload/RoadSurvey.app/   OK
+    testing: Payload/RoadSurvey.app/RoadSurvey   OK
+    testing: Payload/RoadSurvey.app/Info.plist   OK
+    testing: Payload/RoadSurvey.app/PkgInfo   OK
+No errors detected in compressed data of /tmp/RoadSurvey-build/RoadSurvey-unsigned.ipa.
+===== unzip -l =====
+Archive:  /tmp/RoadSurvey-build/RoadSurvey-unsigned.ipa
+  Length      Date    Time    Name
+---------  ---------- -----   ----
+        0  12-28-2026 09:06   Payload/
+        0  12-28-2026 09:06   Payload/RoadSurvey.app/
+   484464  12-28-2026 09:06   Payload/RoadSurvey.app/RoadSurvey
+     1886  12-28-2026 09:06   Payload/RoadSurvey.app/Info.plist
+        8  12-28-2026 09:06   Payload/RoadSurvey.app/PkgInfo
+---------                     -------
+   486358                     5 files
+===== shasum -a 256 IPA =====
+2111dfb665e4c3a29e1af344095865842da29bece8263215d67d340a78445774  /tmp/RoadSurvey-build/RoadSurvey-unsigned.ipa
+===== CFBundleIdentifier =====
+com.asphaltpakt.roadsurvey
+===== MinimumOSVersion =====
+16.0
+===== CFBundleShortVersionString =====
+1.1.0
+===== CFBundleVersion =====
+2
+===== UIBackgroundModes =====
+Array {
+    location
+}
+===== NSLocationAlwaysUsageDescription =====
+Print: Entry, ":NSLocationAlwaysUsageDescription", Does Not Exist
+===== NSLocationAlwaysAndWhenInUseUsageDescription =====
+Print: Entry, ":NSLocationAlwaysAndWhenInUseUsageDescription", Does Not Exist
+===== lipo -archs =====
+arm64
+===== file =====
+/tmp/RoadSurvey-build/DD/Build/Products/Release-iphoneos/RoadSurvey.app/RoadSurvey: Mach-O 64-bit executable arm64
+===== codesign -dv =====
+/tmp/RoadSurvey-build/DD/Build/Products/Release-iphoneos/RoadSurvey.app: code object is not signed at all
+===== no signing credentials used =====
+CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY empty
