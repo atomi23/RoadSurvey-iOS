@@ -20,6 +20,11 @@ enum RoadMath {
         return -(ax * gx + ay * gy + az * gz) / n
     }
 
+    static func gapDuration(previous: Double, current: Double, threshold: Double) -> Double? {
+        guard previous.isFinite, current.isFinite, threshold.isFinite, threshold > 0 else { return nil }
+        let interval = current - previous
+        return interval.isFinite && interval > threshold ? interval : nil
+    }
     static func approximateEpoch(sensorUptime: Double, startUptime: Double,
                                  startEpoch: Double) -> Double {
         startEpoch + sensorUptime - startUptime
