@@ -10,7 +10,7 @@ struct RoadSurveyApp: App {
         WindowGroup {
             SurveyView(recorder: recorder)
                 .onChange(of: scenePhase) { phase in
-                    if phase == .background { recorder.stop(reason: "app_background") }
+                    recorder.sceneChanged(phase)
                 }
         }
     }
@@ -50,6 +50,8 @@ struct SurveyView: View {
                             Text(recorder.gpsStatus)
                                 .font(.subheadline)
                                 .foregroundStyle(.secondary)
+                            Text(recorder.motionStatus)
+                                .font(.caption).foregroundStyle(.secondary)
                         }
                         Spacer()
                     }
@@ -93,7 +95,7 @@ struct SurveyView: View {
                     VStack(alignment: .leading, spacing: 6) {
                         Label("Vor der Fahrt starten, erst im Stand stoppen.", systemImage: "exclamationmark.triangle")
                             .font(.footnote.weight(.semibold))
-                        Text("Das Display bleibt während der Aufnahme an. App nicht verlassen und Handy nicht sperren: Im Hintergrund endet die Aufnahme automatisch. *Stöße sind Kandidaten, keine nachgewiesenen Schlaglöcher.")
+                        Text("Display darf gesperrt werden. Standort läuft mit iOS-Anzeige weiter; Bewegung erfasst nur, solange iOS Daten liefert. Lücken stehen in der CSV. App nicht beenden. *Stöße sind Kandidaten, keine nachgewiesenen Schlaglöcher.")
                             .font(.footnote).foregroundStyle(.secondary)
                         Text("Alle Daten bleiben lokal. Nur „Teilen“ exportiert die gewählte CSV mit Standortdaten.")
                             .font(.footnote).foregroundStyle(.secondary)
