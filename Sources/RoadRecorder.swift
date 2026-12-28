@@ -3,6 +3,7 @@ import CoreLocation
 import CoreMotion
 import UIKit
 import Combine
+import SwiftUI
 
 final class RoadRecorder: NSObject, ObservableObject, CLLocationManagerDelegate {
     @Published var mode: SurveyMode = .console
@@ -10,6 +11,7 @@ final class RoadRecorder: NSObject, ObservableObject, CLLocationManagerDelegate 
     @Published private(set) var requestingPermission = false
     @Published private(set) var status = "Bereit. Nur im Stand bedienen."
     @Published private(set) var gpsStatus = "Noch kein GPS"
+    @Published private(set) var motionStatus = "Bewegung aus"
     @Published private(set) var motionCount = 0
     @Published private(set) var gpsCount = 0
     @Published private(set) var candidateCount = 0
@@ -20,7 +22,8 @@ final class RoadRecorder: NSObject, ObservableObject, CLLocationManagerDelegate 
     private let motion = CMMotionManager()
     private let location = CLLocationManager()
     private var writer: SessionWriter?
-    private var idleWasDisabled = false
+    private var lastMotionUptime = -Double.infinity
+    private var lastMotionRestart = -Double.infinity
     private var nMotion = 0
     private var nGPS = 0
     private var nCandidate = 0
@@ -36,7 +39,8 @@ final class RoadRecorder: NSObject, ObservableObject, CLLocationManagerDelegate 
         location.desiredAccuracy = kCLLocationAccuracyBest
         location.distanceFilter = kCLDistanceFilterNone
         location.pausesLocationUpdatesAutomatically = false
-        // Intentionally foreground only; no background modes or always authorization.
+        location.allowsBackgroundLocationUpdates = false
+        location.showsBackgroundLocationIndicator = true
         refreshSessions()
     }
 
@@ -76,7 +80,8 @@ final class RoadRecorder: NSObject, ObservableObject, CLLocationManagerDelegate 
             requestingPermission = false
             if isRecording { stop(reason: "location_permission_revoked") }
             status = "Standortzugriff fehlt. In iOS Einstellungen erlauben."
-        case .notDetermined: break
+        case .notDetermined:
+            if isRecording { stop(reason: "location_permission_revoked") }
         @unknown default:
             requestedMode = nil
             requestingPermission = false
@@ -99,24 +104,16 @@ final class RoadRecorder: NSObject, ObservableObject, CLLocationManagerDelegate 
             duration = 0; fileBytes = session.bytes
             lastDisplay = session.startUptime
             lastCandidateUptime = -Double.infinity
-            lastLocationEpoch = -Double.infinity
+            lastLocationEpoch = session.startEpoch
+            lastMotionUptime = session.startUptime
+            lastMotionRestart = -Double.infinity
             gpsStatus = location.accuracyAuthorization == .reducedAccuracy
                 ? "Ungefähre Position – Messqualität gering" : "Warte auf GPS …"
-            idleWasDisabled = UIApplication.shared.isIdleTimerDisabled
-            UIApplication.shared.isIdleTimerDisabled = true
+            location.allowsBackgroundLocationUpdates = true
             isRecording = true
-            status = "AUFNAHME LÄUFT"
-            let id = session.id
-            motion.deviceMotionUpdateInterval = 1.0 / 50.0
-            motion.startDeviceMotionUpdates(using: .xArbitraryZVertical, to: .main) { [weak self] data, error in
-                guard let self = self, self.writer?.id == id, self.isRecording else { return }
-                if let error = error {
-                    self.stop(reason: "motion_error")
-                    self.status = "Bewegungssensor gestoppt: " + error.localizedDescription
-                } else if let data = data {
-                    self.recordMotion(data)
-                }
-            }
+            status = "AUFNAHME LÄUFT · Display darf gesperrt werden"
+            motionStatus = "Warte auf Bewegung"
+            startMotion(session: session)
             location.startUpdatingLocation()
         } catch {
             writer = nil
@@ -125,8 +122,45 @@ final class RoadRecorder: NSObject, ObservableObject, CLLocationManagerDelegate 
         }
     }
 
+    private func startMotion(session: SessionWriter) {
+        guard isRecording, writer?.id == session.id, motion.isDeviceMotionAvailable else { return }
+        lastMotionRestart = ProcessInfo.processInfo.systemUptime
+        let id = session.id
+        motion.deviceMotionUpdateInterval = 1.0 / 50.0
+        motion.startDeviceMotionUpdates(using: .xArbitraryZVertical, to: .main) { [weak self] data, error in
+            guard let self = self, self.writer?.id == id, self.isRecording else { return }
+            if error != nil {
+                // Location continues if iOS temporarily withdraws CoreMotion.
+                self.motion.stopDeviceMotionUpdates()
+                self.motionStatus = "Bewegung unterbrochen"
+                do {
+                    try session.append(kind: "motion_error", epoch: Date().timeIntervalSince1970,
+                        uptime: ProcessInfo.processInfo.systemUptime,
+                        values: ["note": "coremotion_error; location_continues"])
+                    try session.flush()
+                } catch { self.writingFailed(error) }
+            } else if let data = data {
+                self.recordMotion(data)
+            }
+        }
+    }
+
+    private func restartMotionIfNeeded(session: SessionWriter) {
+        let now = ProcessInfo.processInfo.systemUptime
+        guard isRecording, now - lastMotionRestart >= 10,
+              !motion.isDeviceMotionActive || now - lastMotionUptime > 2 else { return }
+        motion.stopDeviceMotionUpdates()
+        startMotion(session: session)
+    }
     private func recordMotion(_ data: CMDeviceMotion) {
-        guard let session = writer, isRecording, data.timestamp >= session.startUptime else { return }
+        guard let session = writer, isRecording, data.timestamp.isFinite, data.timestamp > lastMotionUptime else { return }
+        if let gap = RoadMath.gapDuration(previous: lastMotionUptime, current: data.timestamp, threshold: 0.1) {
+            do {
+                try session.append(kind: "motion_gap", epoch: RoadMath.approximateEpoch(sensorUptime: data.timestamp, startUptime: session.startUptime, startEpoch: session.startEpoch), uptime: data.timestamp,
+                    values: ["note": "from_uptime_s=\(SurveyCSV.number(lastMotionUptime));interval_s=\(SurveyCSV.number(gap))"])
+            } catch { writingFailed(error); return }
+        }
+        lastMotionUptime = data.timestamp
         let a = data.userAcceleration
         let g = data.gravity
         let r = data.rotationRate
@@ -164,6 +198,11 @@ final class RoadRecorder: NSObject, ObservableObject, CLLocationManagerDelegate 
                   epoch <= Date().timeIntervalSince1970 + 5.0,
                   RoadMath.validPosition(latitude: location.coordinate.latitude,
                       longitude: location.coordinate.longitude, accuracy: location.horizontalAccuracy) else { continue }
+            if let gap = RoadMath.gapDuration(previous: lastLocationEpoch, current: epoch, threshold: 5) {
+                do {
+                    try session.append(kind: "gps_gap", epoch: epoch, uptime: nil, values: ["note": "from_epoch_s=\(SurveyCSV.number(lastLocationEpoch));interval_s=\(SurveyCSV.number(gap))"])
+                } catch { writingFailed(error); return }
+            }
             lastLocationEpoch = epoch
             let quality = RoadMath.locationQuality(accuracy: location.horizontalAccuracy)
             let fmt = SurveyCSV.number
@@ -183,6 +222,7 @@ final class RoadRecorder: NSObject, ObservableObject, CLLocationManagerDelegate 
                 gpsStatus = "GPS ±" + String(Int(min(location.horizontalAccuracy, 99999).rounded())) + " m"
             } catch { writingFailed(error); return }
         }
+        restartMotionIfNeeded(session: session)
         updateDisplay()
     }
 
@@ -197,6 +237,26 @@ final class RoadRecorder: NSObject, ObservableObject, CLLocationManagerDelegate 
         }
     }
 
+    // A lifecycle transition does not establish that the screen was physically locked.
+    func sceneChanged(_ phase: ScenePhase) {
+        guard let session = writer, isRecording else { return }
+        let name: String
+        switch phase {
+        case .inactive: name = "scene_inactive"
+        case .background:
+            name = "scene_background"
+        case .active:
+            name = "scene_active"
+        @unknown default: return
+        }
+        do {
+            try session.append(kind: name, epoch: Date().timeIntervalSince1970, uptime: ProcessInfo.processInfo.systemUptime,
+                values: ["note": "observed_lifecycle; location_active; motion_best_effort"])
+            try session.flush()
+            if phase == .active { restartMotionIfNeeded(session: session) }
+            updateDisplay()
+        } catch { writingFailed(error) }
+    }
     private func updateDisplay(force: Bool = false) {
         let now = ProcessInfo.processInfo.systemUptime
         guard force || now - lastDisplay >= 0.30 else { return }
@@ -206,6 +266,8 @@ final class RoadRecorder: NSObject, ObservableObject, CLLocationManagerDelegate 
         candidateCount = nCandidate
         if let session = writer {
             duration = max(0, now - session.startUptime)
+            motionStatus = now - lastMotionUptime <= 1 && nMotion > 0
+                ? "Bewegung aktuell" : "Bewegung unterbrochen / wartet"
             fileBytes = session.bytes
             if !force && duration >= 4 * 3600 { stop(reason: "four_hour_limit") }
         }
@@ -223,18 +285,28 @@ final class RoadRecorder: NSObject, ObservableObject, CLLocationManagerDelegate 
         isRecording = false
         motion.stopDeviceMotionUpdates()
         location.stopUpdatingLocation()
-        UIApplication.shared.isIdleTimerDisabled = idleWasDisabled
+        location.allowsBackgroundLocationUpdates = false
         updateDisplay(force: true)
         writer = nil
         do {
+            let nowUptime = ProcessInfo.processInfo.systemUptime
+            let nowEpoch = Date().timeIntervalSince1970
+            if let gap = RoadMath.gapDuration(previous: lastMotionUptime, current: nowUptime, threshold: 0.1) {
+                try session.append(kind: "motion_gap", epoch: nowEpoch, uptime: nowUptime,
+                    values: ["note": "tail;from_uptime_s=\(SurveyCSV.number(lastMotionUptime));interval_s=\(SurveyCSV.number(gap))"])
+            }
+            if let gap = RoadMath.gapDuration(previous: lastLocationEpoch, current: nowEpoch, threshold: 5) {
+                try session.append(kind: "gps_gap", epoch: nowEpoch, uptime: nil,
+                    values: ["note": "tail;from_epoch_s=\(SurveyCSV.number(lastLocationEpoch));interval_s=\(SurveyCSV.number(gap))"])
+            }
             try session.close(reason: reason)
             fileBytes = session.bytes
-            status = reason == "app_background" ? "Vordergrund verlassen. Aufnahme gespeichert."
-                : "Aufnahme gespeichert."
+            status = "Aufnahme gespeichert."
         } catch {
             status = "Aufnahme beendet. Datei möglicherweise unvollständig: " + error.localizedDescription
         }
         gpsStatus = "GPS aus"
+        motionStatus = "Bewegung aus"
         refreshSessions()
     }
 }
