@@ -1,0 +1,77 @@
+===== uname -a =====
+Darwin Grok-Build.local 25.6.0 Darwin Kernel Version 25.6.0: Fri Jul 31 19:16:43 PDT 2026; root:xnu-12377.161.14~5/RELEASE_ARM64_VMAPPLE arm64
+===== uname -m =====
+arm64
+===== xcodebuild -version =====
+Xcode 27.2
+Build version 27B52
+===== xcrun --sdk iphoneos --show-sdk-path =====
+/Applications/Xcode-27.2.app/Contents/Developer/Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS27.2.sdk
+===== xcrun --sdk iphoneos --show-sdk-version =====
+27.2
+===== source HEAD =====
+ebf062ecc52fa0126bba9101c6c82fe9f1ec665a
+===== HEAD tree =====
+6e59913ff5050037e0efd74aeecba9259b9d46a6
+===== origin/build/roadsurvey-v1.3.0 =====
+ebf062ecc52fa0126bba9101c6c82fe9f1ec665a
+===== test line =====
+102 Swift pure math/CSV/OBD assertions passed
+===== BUILD SUCCEEDED =====
+** BUILD SUCCEEDED **
+===== EXIT_CODE =====
+EXIT_CODE=0
+===== IPA path/size =====
+-rw-r--r--  1 lume  wheel  207391 Dec 28 11:22 /tmp/RoadSurvey-v1.3.0-runner/RoadSurvey-build/RoadSurvey-unsigned.ipa
+-rw-r--r--  1 lume  wheel     137 Dec 28 11:22 /tmp/RoadSurvey-v1.3.0-runner/RoadSurvey-build/RoadSurvey-unsigned.ipa.sha256
+size=207391 bytes
+===== unzip -t =====
+Archive:  /tmp/RoadSurvey-v1.3.0-runner/RoadSurvey-build/RoadSurvey-unsigned.ipa
+    testing: Payload/                 OK
+    testing: Payload/RoadSurvey.app/   OK
+    testing: Payload/RoadSurvey.app/RoadSurvey   OK
+    testing: Payload/RoadSurvey.app/Info.plist   OK
+    testing: Payload/RoadSurvey.app/PkgInfo   OK
+No errors detected in compressed data of /tmp/RoadSurvey-v1.3.0-runner/RoadSurvey-build/RoadSurvey-unsigned.ipa.
+===== unzip -l =====
+Archive:  /tmp/RoadSurvey-v1.3.0-runner/RoadSurvey-build/RoadSurvey-unsigned.ipa
+  Length      Date    Time    Name
+---------  ---------- -----   ----
+        0  12-28-2026 11:22   Payload/
+        0  12-28-2026 11:22   Payload/RoadSurvey.app/
+   804504  12-28-2026 11:22   Payload/RoadSurvey.app/RoadSurvey
+     2471  12-28-2026 11:21   Payload/RoadSurvey.app/Info.plist
+        8  12-28-2026 11:21   Payload/RoadSurvey.app/PkgInfo
+---------                     -------
+   806983                     5 files
+===== shasum -a 256 =====
+2a9b79f60f2c46e461b2a573e311bf7fe99712a32981b938c54a356e847ed28d  /tmp/RoadSurvey-v1.3.0-runner/RoadSurvey-build/RoadSurvey-unsigned.ipa
+===== CFBundleIdentifier =====
+com.asphaltpakt.roadsurvey
+===== MinimumOSVersion =====
+16.0
+===== CFBundleShortVersionString =====
+1.3.0
+===== CFBundleVersion =====
+4
+===== UIBackgroundModes =====
+Array {
+    location
+    bluetooth-central
+}
+===== NSBluetoothAlwaysUsageDescription =====
+Optional: Suche nach deinem ausgewählten OBD-Bluetooth-Adapter im Stand. Nach erfolgreicher Standprüfung können während einer bewusst gestarteten Messfahrt unterstützte OBD-II-Geschwindigkeit und Drehzahl gelesen werden. Keine Fahrzeugsteuerung, kein Upload.
+===== NSBluetoothPeripheralUsageDescription =====
+Print: Entry, ":NSBluetoothPeripheralUsageDescription", Does Not Exist
+===== NSLocationWhenInUseUsageDescription =====
+Für die freiwillige Messfahrt werden deine GPS-Position, Richtung und Geschwindigkeit lokal gespeichert, um Unebenheiten Straßenabschnitten zuzuordnen. Eine gestartete Fahrt verwendet Standortdaten auch bei gesperrtem Display, solange iOS die Aufzeichnung zulässt. Kein Upload.
+===== NSLocationAlwaysUsageDescription =====
+Print: Entry, ":NSLocationAlwaysUsageDescription", Does Not Exist
+===== NSLocationAlwaysAndWhenInUseUsageDescription =====
+Print: Entry, ":NSLocationAlwaysAndWhenInUseUsageDescription", Does Not Exist
+===== lipo -archs =====
+arm64
+===== codesign -dv =====
+/tmp/RoadSurvey-v1.3.0-runner/RoadSurvey-build/DD/Build/Products/Release-iphoneos/RoadSurvey.app: code object is not signed at all
+===== no signing credentials used =====
+CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY empty
