@@ -1,0 +1,23 @@
+# Manual build for the standalone RoadSurvey-iOS repository.
+name: RoadSurvey iOS test IPA
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: macos-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - name: Native math tests and unsigned device build
+        shell: bash
+        run: bash build-ios.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: RoadSurvey-unsigned-ios
+          path: |
+            ${{ runner.temp }}/RoadSurvey-build/RoadSurvey-unsigned.ipa
+            ${{ runner.temp }}/RoadSurvey-build/RoadSurvey-unsigned.ipa.sha256
+          retention-days: 3
+          if-no-files-found: error
