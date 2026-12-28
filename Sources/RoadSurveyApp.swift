@@ -44,6 +44,18 @@ private struct OBDDiscoveryView: View {
                 Button("Verbinden: " + device.name) { obd.select(device.id) }
                     .buttonStyle(.bordered)
             }
+            if obd.profileReady && !obd.stationaryPassed {
+                Button("OBD-Leseprüfung im Stand starten") { obd.stationaryTest() }
+                    .buttonStyle(.borderedProminent).disabled(obd.busy)
+            }
+            if let speed = obd.latestSpeed {
+                Text("Letzte OBD-Geschwindigkeit: " + speed.formatted(.number.precision(.fractionLength(0))) + " km/h")
+                    .font(.caption)
+            }
+            if let rpm = obd.latestRPM {
+                Text("Letzte OBD-Drehzahl: " + rpm.formatted(.number.precision(.fractionLength(0))) + " U/min")
+                    .font(.caption)
+            }
             if !obd.services.isEmpty {
                 Button("GATT-Liste kopieren") {
                     UIPasteboard.general.string = obd.services.joined(separator: "\n")
@@ -54,7 +66,7 @@ private struct OBDDiscoveryView: View {
                     }
                 }
             }
-            Text("Nur im Stand: Diese Version ermittelt das Adapterprofil; noch keine OBD-Messwerte. GPS und Bewegung funktionieren ohne Adapter.")
+            Text("Nur im Stand: Eigenen FD+ auswählen, Leseprüfung im Stand starten und erst nach Bestätigung Aufnahme starten. Nur unterstützte Geschwindigkeit/Drehzahl werden gelesen. GPS und Bewegung funktionieren auch ohne Adapter.")
                 .font(.caption).foregroundStyle(.secondary)
         }
     }

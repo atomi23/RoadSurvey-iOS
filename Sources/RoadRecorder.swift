@@ -42,7 +42,26 @@ final class RoadRecorder: NSObject, ObservableObject, CLLocationManagerDelegate 
         location.pausesLocationUpdatesAutomatically = false
         location.allowsBackgroundLocationUpdates = false
         location.showsBackgroundLocationIndicator = true
+        obd.onReading = { [weak self] reading in self?.recordOBD(reading) }
+        obd.onStatus = { [weak self] code in self?.recordOBDStatus(code) }
         refreshSessions()
+    }
+
+    private func recordOBD(_ reading: OBDReading) {
+        guard isRecording, let session = writer else { return }
+        do {
+            try session.append(kind: "obd", epoch: reading.receivedEpoch,
+                uptime: reading.receivedUptime, values: reading.csvValues)
+        } catch { writingFailed(error) }
+    }
+    private func recordOBDStatus(_ code: String) {
+        guard isRecording, let session = writer else { return }
+        do {
+            try session.append(kind: "obd_status", epoch: Date().timeIntervalSince1970,
+                uptime: ProcessInfo.processInfo.systemUptime,
+                values: ["note": code, "obd_quality": "obd_unavailable"])
+            try session.flush()
+        } catch { writingFailed(error) }
     }
 
     func refreshSessions() {
@@ -103,7 +122,7 @@ final class RoadRecorder: NSObject, ObservableObject, CLLocationManagerDelegate 
             let obdStatus = obd.beginSurvey()
             try session.append(kind: "obd_status", epoch: Date().timeIntervalSince1970,
                 uptime: ProcessInfo.processInfo.systemUptime,
-                values: ["note": obdStatus, "obd_quality": obdStatus == "not_requested" ? "not_requested" : "not_recording_unverified_transport"])
+                values: ["note": obdStatus, "obd_quality": obdStatus == "stationary_passed_polling" ? "starting_verified_mode01" : (obdStatus == "not_requested" ? "not_requested" : "obd_unavailable")])
             nMotion = 0; nGPS = 0; nCandidate = 0
             motionCount = 0; gpsCount = 0; candidateCount = 0
             duration = 0; fileBytes = session.bytes

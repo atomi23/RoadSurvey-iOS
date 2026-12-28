@@ -28,6 +28,7 @@ struct OBDReading {
     let pid: OBDPID
     let requestedEpoch: Double
     let receivedEpoch: Double
+    let receivedUptime: Double
     let raw: String
     let value: Double?
     let quality: String
@@ -65,9 +66,11 @@ enum OBDMode01 {
 struct OBDReadPlanner {
     static let minimumSpacing = 0.5
     static let timeout = 2.0
+    static let capabilityTimeout = 12.0
     private(set) var active = false
-    private var allowed: [OBDPID] = []
+    private(set) var allowed: [OBDPID] = []
     private var pending: (pid: OBDPID, monotonic: Double, epoch: Double)?
+    var pendingPID: OBDPID? { pending?.pid }
     private var lastRequest = -Double.infinity
     private var capabilityRead = false
     private var index = 0
@@ -80,7 +83,7 @@ struct OBDReadPlanner {
     mutating func tick(monotonic: Double, epoch: Double) -> OBDPID? {
         guard active, monotonic.isFinite, epoch.isFinite else { return nil }
         if let request = pending {
-            if monotonic - request.monotonic >= Self.timeout { stop() }
+            if monotonic - request.monotonic >= (request.pid == .supported ? Self.capabilityTimeout : Self.timeout) { stop() }
             return nil
         }
         guard monotonic - lastRequest >= Self.minimumSpacing else { return nil }
@@ -97,18 +100,130 @@ struct OBDReadPlanner {
     }
     mutating func receive(payload: [UInt8], monotonic: Double, epoch: Double) -> OBDReading? {
         guard active, let request = pending, monotonic.isFinite, epoch.isFinite else { return nil }
-        guard monotonic >= request.monotonic, monotonic - request.monotonic < Self.timeout,
+        guard monotonic >= request.monotonic, monotonic - request.monotonic < (request.pid == .supported ? Self.capabilityTimeout : Self.timeout),
               payload.count == request.pid.dataBytes + 2, payload[0] == 0x41, payload[1] == request.pid.rawValue else {
             stop(); return nil
         }
         pending = nil
         if request.pid == .supported {
             guard let found = OBDMode01.supported(payload) else { stop(); return nil }
-            allowed = found; capabilityRead = true
+            allowed = found.filter { $0 == .speed || $0 == .rpm }; capabilityRead = true
         }
-        return OBDReading(pid: request.pid, requestedEpoch: request.epoch, receivedEpoch: epoch,
+        return OBDReading(pid: request.pid, requestedEpoch: request.epoch, receivedEpoch: epoch, receivedUptime: monotonic,
                           raw: payload.map { String(format: "%02X", Int($0)) }.joined(),
                           value: OBDMode01.decode(pid: request.pid, payload: payload),
                           quality: request.pid == .supported ? "capability_bitmap" : "mode01_decoded")
+    }
+}
+
+// ELM-style serial response, terminated by the actual ">" prompt. ASCII
+// framing only; no guessed headers or CAN messages. Ambiguous distinct ECU
+// replies cannot safely be attributed without headers, so fail closed.
+enum ELMReplyIssue: String {
+    case malformed, adapterError, negativeResponse, empty
+    case conflictingResponses
+}
+enum ELMReplyResult: Equatable {
+    case waiting
+    case payload([UInt8])
+    case failed(ELMReplyIssue)
+}
+struct ELMReplyParser {
+    static let maxBytes = 512
+    private var buffer: [UInt8] = []
+    mutating func reset() { buffer = [] }
+    mutating func push(_ fragment: [UInt8], expected: OBDPID) -> ELMReplyResult {
+        guard buffer.count + fragment.count <= Self.maxBytes,
+              fragment.allSatisfy({ $0 == 9 || $0 == 10 || $0 == 13 || (32...126).contains($0) }) else {
+            reset(); return .failed(.malformed)
+        }
+        buffer.append(contentsOf: fragment)
+        guard let prompt = buffer.firstIndex(of: 62) else { return .waiting }
+        let remainder = buffer.dropFirst(prompt + 1)
+        guard remainder.allSatisfy({ $0 == 9 || $0 == 10 || $0 == 13 || $0 == 32 }),
+              let body = String(bytes: buffer.prefix(prompt), encoding: .ascii) else {
+            reset(); return .failed(.malformed)
+        }
+        reset()
+        let lines = body.components(separatedBy: CharacterSet.newlines)
+        let echo = expected.request.trimmingCharacters(in: .whitespacesAndNewlines)
+        var accepted: [UInt8]?
+        var echoSeen = false
+        for line in lines {
+            let text = line.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
+            if text.isEmpty { continue }
+            let compact = text.filter { $0 != " " && $0 != "\t" }
+            if compact == echo && !echoSeen && accepted == nil { echoSeen = true; continue }
+            if text == "SEARCHING..." && expected == .supported && accepted == nil { continue }
+            if ["NO DATA", "UNABLE TO CONNECT", "STOPPED", "CAN ERROR", "BUS ERROR", "?", "ERROR"].contains(text) {
+                return .failed(.adapterError)
+            }
+            guard compact.count % 2 == 0, compact.count <= 12 else { return .failed(.malformed) }
+            var bytes: [UInt8] = []
+            var i = compact.startIndex
+            while i < compact.endIndex {
+                let j = compact.index(i, offsetBy: 2)
+                guard let byte = UInt8(compact[i..<j], radix: 16) else { return .failed(.malformed) }
+                bytes.append(byte)
+                i = j
+            }
+            if bytes.first == 0x7F { return .failed(.negativeResponse) }
+            guard bytes.count == expected.dataBytes + 2, bytes[0] == 0x41, bytes[1] == expected.rawValue else {
+                return .failed(.malformed)
+            }
+            if let prior = accepted, prior != bytes { return .failed(.conflictingResponses) }
+            accepted = bytes
+        }
+        guard let accepted = accepted else { return .failed(.empty) }
+        return .payload(accepted)
+    }
+}
+// BLE may deliver the response notification before the write-with-response
+// acknowledgement. Neither order may publish a sample before both succeed.
+enum OBDDeliveryResult {
+    case waiting
+    case commit(OBDReading)
+    case reject
+}
+struct OBDDeliveryGate {
+    private struct Attempt {
+        let generation: UUID
+        let pid: OBDPID
+        let sentAt: Double
+        var acknowledged = false
+        var staged: OBDReading? = nil
+    }
+    private var attempt: Attempt?
+    var isActive: Bool { attempt != nil }
+    var awaitingACK: Bool { attempt.map { !$0.acknowledged } ?? false }
+
+    mutating func begin(generation: UUID, pid: OBDPID, sentAt: Double) -> Bool {
+        guard attempt == nil, sentAt.isFinite else { stop(); return false }
+        attempt = Attempt(generation: generation, pid: pid, sentAt: sentAt)
+        return true
+    }
+    mutating func stop() { attempt = nil }
+    func ackExpired(now: Double) -> Bool {
+        guard let current = attempt, !current.acknowledged else { return false }
+        return !now.isFinite || now < current.sentAt || now - current.sentAt >= 2
+    }
+    mutating func ack(generation: UUID, success: Bool, now: Double) -> OBDDeliveryResult {
+        guard var current = attempt, current.generation == generation, !current.acknowledged,
+              success, !ackExpired(now: now) else { stop(); return .reject }
+        current.acknowledged = true
+        if let staged = current.staged { stop(); return .commit(staged) }
+        attempt = current
+        return .waiting
+    }
+    mutating func stage(generation: UUID, reading: OBDReading) -> OBDDeliveryResult {
+        guard var current = attempt, current.generation == generation, current.pid == reading.pid,
+              current.staged == nil, reading.receivedUptime.isFinite,
+              reading.receivedUptime >= current.sentAt, !ackExpired(now: reading.receivedUptime) else {
+            stop(); return .reject
+        }
+        if current.acknowledged { stop(); return .commit(reading) }
+        current.staged = reading
+        attempt = current
+        return .waiting
     }
 }

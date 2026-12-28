@@ -42,7 +42,7 @@ final class SessionWriter {
         file = try FileHandle(forWritingTo: url)
         try write(SurveyCSV.header)
         try append(kind: "start", epoch: startEpoch, uptime: startUptime, values: [
-            "note": "app_version=1.2.0; background_location_while_recording; target_motion_hz=50; motion_background_best_effort; motion_epoch_estimated; units_g; orientation_xArbitraryZVertical"
+            "note": "app_version=1.3.0; background_location_while_recording; target_motion_hz=50; motion_background_best_effort; motion_epoch_estimated; units_g; orientation_xArbitraryZVertical"
         ])
         try file?.synchronize()
     }
