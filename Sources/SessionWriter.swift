@@ -42,7 +42,7 @@ final class SessionWriter {
         file = try FileHandle(forWritingTo: url)
         try write(SurveyCSV.header)
         try append(kind: "start", epoch: startEpoch, uptime: startUptime, values: [
-            "note": "foreground_only; target_motion_hz=50; motion_epoch_estimated; units_g; orientation_xArbitraryZVertical"
+            "note": "app_version=1.1.0; background_location_while_recording; target_motion_hz=50; motion_background_best_effort; motion_epoch_estimated; units_g; orientation_xArbitraryZVertical"
         ])
         try file?.synchronize()
     }
@@ -64,6 +64,11 @@ final class SessionWriter {
         }
     }
 
+    func flush() throws {
+        guard let current = file else { throw CocoaError(.fileWriteUnknown) }
+        try current.synchronize()
+        lastFlush = ProcessInfo.processInfo.systemUptime
+    }
     func close(reason: String) throws {
         guard let current = file else { return }
         var firstError: Error?
