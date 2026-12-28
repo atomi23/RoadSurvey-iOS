@@ -1,0 +1,78 @@
+===== tail of /tmp/RoadSurvey-build-ios.log from ** BUILD SUCCEEDED ** through EXIT_CODE= =====
+** BUILD SUCCEEDED **
+
+Archive:  /tmp/RoadSurvey-build/RoadSurvey-unsigned.ipa
+    testing: Payload/                 OK
+    testing: Payload/RoadSurvey.app/   OK
+    testing: Payload/RoadSurvey.app/RoadSurvey   OK
+    testing: Payload/RoadSurvey.app/Info.plist   OK
+    testing: Payload/RoadSurvey.app/PkgInfo   OK
+No errors detected in compressed data of /tmp/RoadSurvey-build/RoadSurvey-unsigned.ipa.
+f4ec73bb2b0dce3a2e29f5a6a1938d27fc95bca5e7d47d6803b7795cce683a1b  /tmp/RoadSurvey-build/RoadSurvey-unsigned.ipa
+=== END 2026-12-28T11:26:03Z ===
+EXIT_CODE=0
+
+===== ls -la IPA, sha256, and log artifacts =====
+-rw-r--r--  1 lume  wheel   61839 Dec 28 03:26 /tmp/RoadSurvey-build-artifacts/build-ios.log
+-rw-r--r--  1 lume  wheel  111643 Dec 28 03:26 /tmp/RoadSurvey-build-artifacts/RoadSurvey-unsigned.ipa
+-rw-r--r--  1 lume  wheel     112 Dec 28 03:26 /tmp/RoadSurvey-build-artifacts/RoadSurvey-unsigned.ipa.sha256
+-rw-r--r--  1 lume  wheel   61839 Dec 28 03:26 /tmp/RoadSurvey-build-ios.log
+-rw-r--r--  1 lume  wheel  111643 Dec 28 03:26 /tmp/RoadSurvey-build/RoadSurvey-unsigned.ipa
+-rw-r--r--  1 lume  wheel     112 Dec 28 03:26 /tmp/RoadSurvey-build/RoadSurvey-unsigned.ipa.sha256
+
+===== stat -f size =====
+size=111643 bytes
+
+===== cat sha256 file =====
+f4ec73bb2b0dce3a2e29f5a6a1938d27fc95bca5e7d47d6803b7795cce683a1b  /tmp/RoadSurvey-build/RoadSurvey-unsigned.ipa
+
+===== shasum -a 256 IPA =====
+f4ec73bb2b0dce3a2e29f5a6a1938d27fc95bca5e7d47d6803b7795cce683a1b  /tmp/RoadSurvey-build/RoadSurvey-unsigned.ipa
+
+===== unzip -t =====
+Archive:  /tmp/RoadSurvey-build/RoadSurvey-unsigned.ipa
+    testing: Payload/                 OK
+    testing: Payload/RoadSurvey.app/   OK
+    testing: Payload/RoadSurvey.app/RoadSurvey   OK
+    testing: Payload/RoadSurvey.app/Info.plist   OK
+    testing: Payload/RoadSurvey.app/PkgInfo   OK
+No errors detected in compressed data of /tmp/RoadSurvey-build/RoadSurvey-unsigned.ipa.
+
+===== unzip -l =====
+Archive:  /tmp/RoadSurvey-build/RoadSurvey-unsigned.ipa
+  Length      Date    Time    Name
+---------  ---------- -----   ----
+        0  12-28-2026 03:26   Payload/
+        0  12-28-2026 03:26   Payload/RoadSurvey.app/
+   481112  12-28-2026 03:26   Payload/RoadSurvey.app/RoadSurvey
+     1618  12-28-2026 03:25   Payload/RoadSurvey.app/Info.plist
+        8  12-28-2026 03:25   Payload/RoadSurvey.app/PkgInfo
+---------                     -------
+   482738                     5 files
+
+===== bundle checks =====
+com.asphaltpakt.roadsurvey
+16.0
+arm64
+/tmp/RoadSurvey-build/DD/Build/Products/Release-iphoneos/RoadSurvey.app/RoadSurvey: Mach-O 64-bit executable arm64
+/tmp/RoadSurvey-build/DD/Build/Products/Release-iphoneos/RoadSurvey.app: code object is not signed at all
+
+===== shasum -a 256 source files =====
+9263565dcc51c93f0d1191be664bc747fc795a66a51261dab1b4d5f277d582bf  Sources/RoadMath.swift
+d34e80bcef1663a15829cd761c924657b7bf39ad04df938cbed285749d5f7e73  Sources/RoadRecorder.swift
+b44f0ffed0fa87110f68b31b869fd12989b6b866d56270690cb44a6d4531be8d  Sources/RoadSurveyApp.swift
+df619afd054b51685555b52f937f91f2457537d22d851e356cfe43d1d4d742b2  Sources/SessionWriter.swift
+80617e9d0942358203b97521f846c2ea45d0960ffa92dec87795d2023b1cb3ce  Tests/main.swift
+63dcce9e33bcce0c457cb351325b23e6456517ea39c0357df2b8e93a300a42e9  Info.plist
+61ab08e6b4b74ab5497c578446f058e07fe45f52312968efdf51317fd5fb8db1  build-ios.sh
+db5efef71734905f76bb9540dd65f5b5ac9dd8ff106da8b0370e3c51f4acdf6f  RoadSurvey.xcodeproj/project.pbxproj
+
+===== gh auth status (tokens omitted) =====
+github.com
+  ✓ Logged in to github.com account cursor (/Users/lume/.config/gh/hosts.yml)
+  - Active account: true
+  - Git operations protocol: https
+
+===== gh release create availability =====
+gh release create --help exit: 0
+gh release create was NOT executed.

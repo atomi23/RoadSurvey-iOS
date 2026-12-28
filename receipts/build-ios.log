@@ -1,0 +1,374 @@
+=== START 2026-12-28T11:25:49Z ===
+PWD=/Users/lume/agent/repos/RoadSurvey-iOS
+HEAD=2e1821a8c1c72f7d39568a03f427ed1268966da1
+=== bash build-ios.sh ===
+23 Swift pure math/CSV assertions passed
+Command line invocation:
+    /Applications/Xcode-27.2.app/Contents/Developer/usr/bin/xcodebuild -project RoadSurvey.xcodeproj -scheme RoadSurvey -configuration Release -sdk iphoneos -destination generic/platform=iOS -derivedDataPath /tmp/RoadSurvey-build/DD CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY= build
+
+Build settings from command line:
+    CODE_SIGN_IDENTITY = 
+    CODE_SIGNING_ALLOWED = NO
+    CODE_SIGNING_REQUIRED = NO
+    SDKROOT = iphoneos27.2
+
+2026-12-28 03:25:54.507 xcodebuild[2447:10868] [MT] IDESchemeActionsInvocationRecord: Device <DVTiPhonePlaceholder: 0x9d3ab1540 (Any iOS Device | undefined_arch)> is missing operatingSystemVersion, operatingSystemVersionWithBuildNumber.
+note: Using codesigning identity override: 
+ComputePackagePrebuildTargetDependencyGraph
+
+Prepare packages
+
+CreateBuildRequest
+
+SendProjectDescription
+
+CreateBuildOperation
+
+ComputeTargetDependencyGraph
+note: Building targets in dependency order
+note: Target dependency graph (1 target)
+    Target 'RoadSurvey' in project 'RoadSurvey' (no dependencies)
+
+GatherProvisioningInputs
+
+CreateBuildDescription
+
+ExecuteExternalTool /Applications/Xcode-27.2.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang -v -E -dM -isysroot /Applications/Xcode-27.2.app/Contents/Developer/Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS27.2.sdk -x c -c /dev/null
+
+ExecuteExternalTool /Applications/Xcode-27.2.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swiftc --version
+
+ExecuteExternalTool /Applications/Xcode-27.2.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/ld -version_details
+
+Build description signature: e025bfd9cb5727aa88acdef1318bde8f
+Build description path: /tmp/RoadSurvey-build/DD/Build/Intermediates.noindex/XCBuildData/e025bfd9cb5727aa88acdef1318bde8f.xcbuilddata
+CreateBuildDirectory /tmp/RoadSurvey-build/DD/CompilationCache.noindex
+    cd /Users/lume/agent/repos/RoadSurvey-iOS/RoadSurvey.xcodeproj
+    builtin-create-build-directory /tmp/RoadSurvey-build/DD/CompilationCache.noindex
+
+CreateBuildDirectory /tmp/RoadSurvey-build/DD/SDKExplicitPrecompiledModules
+    cd /Users/lume/agent/repos/RoadSurvey-iOS/RoadSurvey.xcodeproj
+    builtin-create-build-directory /tmp/RoadSurvey-build/DD/SDKExplicitPrecompiledModules
+
+CreateBuildDirectory /tmp/RoadSurvey-build/DD/ModuleCache.noindex
+    cd /Users/lume/agent/repos/RoadSurvey-iOS/RoadSurvey.xcodeproj
+    builtin-create-build-directory /tmp/RoadSurvey-build/DD/ModuleCache.noindex
+
+ClangStatCache /Applications/Xcode-27.2.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang-stat-cache /Applications/Xcode-27.2.app/Contents/Developer/Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS27.2.sdk /tmp/RoadSurvey-build/DD/SDKStatCaches.noindex/iphoneos27.2-24B8118-3b03797330bc191acecdfa5d9c340d10.sdkstatcache
+    cd /Users/lume/agent/repos/RoadSurvey-iOS/RoadSurvey.xcodeproj
+    /Applications/Xcode-27.2.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang-stat-cache /Applications/Xcode-27.2.app/Contents/Developer/Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS27.2.sdk -o /tmp/RoadSurvey-build/DD/SDKStatCaches.noindex/iphoneos27.2-24B8118-3b03797330bc191acecdfa5d9c340d10.sdkstatcache
+
+CreateBuildDirectory /tmp/RoadSurvey-build/DD/Build/Products
+    cd /Users/lume/agent/repos/RoadSurvey-iOS/RoadSurvey.xcodeproj
+    builtin-create-build-directory /tmp/RoadSurvey-build/DD/Build/Products
+
+CreateBuildDirectory /tmp/RoadSurvey-build/DD/Build/Intermediates.noindex
+    cd /Users/lume/agent/repos/RoadSurvey-iOS/RoadSurvey.xcodeproj
+    builtin-create-build-directory /tmp/RoadSurvey-build/DD/Build/Intermediates.noindex
+
+CreateBuildDirectory /tmp/RoadSurvey-build/DD/Build/Intermediates.noindex/SwiftExplicitPrecompiledModules
+    cd /Users/lume/agent/repos/RoadSurvey-iOS/RoadSurvey.xcodeproj
+    builtin-create-build-directory /tmp/RoadSurvey-build/DD/Build/Intermediates.noindex/SwiftExplicitPrecompiledModules
+
+CreateBuildDirectory /tmp/RoadSurvey-build/DD/Build/Intermediates.noindex/PrecompiledHeaders
+    cd /Users/lume/agent/repos/RoadSurvey-iOS/RoadSurvey.xcodeproj
+    builtin-create-build-directory /tmp/RoadSurvey-build/DD/Build/Intermediates.noindex/PrecompiledHeaders
+
+CreateBuildDirectory /tmp/RoadSurvey-build/DD/Build/Intermediates.noindex/ExplicitPrecompiledModules
+    cd /Users/lume/agent/repos/RoadSurvey-iOS/RoadSurvey.xcodeproj
+    builtin-create-build-directory /tmp/RoadSurvey-build/DD/Build/Intermediates.noindex/ExplicitPrecompiledModules
+
+WriteAuxiliaryFile /tmp/RoadSurvey-build/DD/Build/Intermediates.noindex/RoadSurvey.build/Release-iphoneos/RoadSurvey-673c5cedd098b9850f20ebea630bbdb7-VFS-iphoneos/all-product-headers.yaml
+    cd /Users/lume/agent/repos/RoadSurvey-iOS/RoadSurvey.xcodeproj
+    write-file /tmp/RoadSurvey-build/DD/Build/Intermediates.noindex/RoadSurvey.build/Release-iphoneos/RoadSurvey-673c5cedd098b9850f20ebea630bbdb7-VFS-iphoneos/all-product-headers.yaml
+
+CreateBuildDirectory /tmp/RoadSurvey-build/DD/Build/Intermediates.noindex/EagerLinkingTBDs/Release-iphoneos
+    cd /Users/lume/agent/repos/RoadSurvey-iOS/RoadSurvey.xcodeproj
+    builtin-create-build-directory /tmp/RoadSurvey-build/DD/Build/Intermediates.noindex/EagerLinkingTBDs/Release-iphoneos
+
+CreateBuildDirectory /tmp/RoadSurvey-build/DD/Build/Products/Release-iphoneos
+    cd /Users/lume/agent/repos/RoadSurvey-iOS/RoadSurvey.xcodeproj
+    builtin-create-build-directory /tmp/RoadSurvey-build/DD/Build/Products/Release-iphoneos
+
+WriteAuxiliaryFile /tmp/RoadSurvey-build/DD/Build/Intermediates.noindex/RoadSurvey.build/Release-iphoneos/RoadSurvey.build/RoadSurvey.DependencyStaticMetadataFileList (in target 'RoadSurvey' from project 'RoadSurvey')
+    cd /Users/lume/agent/repos/RoadSurvey-iOS
+    write-file /tmp/RoadSurvey-build/DD/Build/Intermediates.noindex/RoadSurvey.build/Release-iphoneos/RoadSurvey.build/RoadSurvey.DependencyStaticMetadataFileList
+
+WriteAuxiliaryFile /tmp/RoadSurvey-build/DD/Build/Intermediates.noindex/RoadSurvey.build/Release-iphoneos/RoadSurvey.build/RoadSurvey.DependencyMetadataFileList (in target 'RoadSurvey' from project 'RoadSurvey')
+    cd /Users/lume/agent/repos/RoadSurvey-iOS
+    write-file /tmp/RoadSurvey-build/DD/Build/Intermediates.noindex/RoadSurvey.build/Release-iphoneos/RoadSurvey.build/RoadSurvey.DependencyMetadataFileList
+
+WriteAuxiliaryFile /tmp/RoadSurvey-build/DD/Build/Intermediates.noindex/RoadSurvey.build/Release-iphoneos/RoadSurvey.build/RoadSurvey.hmap (in target 'RoadSurvey' from project 'RoadSurvey')
+    cd /Users/lume/agent/repos/RoadSurvey-iOS
+    write-file /tmp/RoadSurvey-build/DD/Build/Intermediates.noindex/RoadSurvey.build/Release-iphoneos/RoadSurvey.build/RoadSurvey.hmap
+
+WriteAuxiliaryFile /tmp/RoadSurvey-build/DD/Build/Intermediates.noindex/RoadSurvey.build/Release-iphoneos/RoadSurvey.build/RoadSurvey-own-target-headers.hmap (in target 'RoadSurvey' from project 'RoadSurvey')
+    cd /Users/lume/agent/repos/RoadSurvey-iOS
+    write-file /tmp/RoadSurvey-build/DD/Build/Intermediates.noindex/RoadSurvey.build/Release-iphoneos/RoadSurvey.build/RoadSurvey-own-target-headers.hmap
+
+WriteAuxiliaryFile /tmp/RoadSurvey-build/DD/Build/Intermediates.noindex/RoadSurvey.build/Release-iphoneos/RoadSurvey.build/RoadSurvey-project-headers.hmap (in target 'RoadSurvey' from project 'RoadSurvey')
+    cd /Users/lume/agent/repos/RoadSurvey-iOS
+    write-file /tmp/RoadSurvey-build/DD/Build/Intermediates.noindex/RoadSurvey.build/Release-iphoneos/RoadSurvey.build/RoadSurvey-project-headers.hmap
+
+WriteAuxiliaryFile /tmp/RoadSurvey-build/DD/Build/Intermediates.noindex/RoadSurvey.build/Release-iphoneos/RoadSurvey.build/RoadSurvey-generated-files.hmap (in target 'RoadSurvey' from project 'RoadSurvey')
+    cd /Users/lume/agent/repos/RoadSurvey-iOS
+    write-file /tmp/RoadSurvey-build/DD/Build/Intermediates.noindex/RoadSurvey.build/Release-iphoneos/RoadSurvey.build/RoadSurvey-generated-files.hmap
+
+WriteAuxiliaryFile /tmp/RoadSurvey-build/DD/Build/Intermediates.noindex/RoadSurvey.build/Release-iphoneos/RoadSurvey.build/RoadSurvey-all-target-headers.hmap (in target 'RoadSurvey' from project 'RoadSurvey')
+    cd /Users/lume/agent/repos/RoadSurvey-iOS
+    write-file /tmp/RoadSurvey-build/DD/Build/Intermediates.noindex/RoadSurvey.build/Release-iphoneos/RoadSurvey.build/RoadSurvey-all-target-headers.hmap
+
+WriteAuxiliaryFile /tmp/RoadSurvey-build/DD/Build/Intermediates.noindex/RoadSurvey.build/Release-iphoneos/RoadSurvey.build/RoadSurvey-all-non-framework-target-headers.hmap (in target 'RoadSurvey' from project 'RoadSurvey')
+    cd /Users/lume/agent/repos/RoadSurvey-iOS
+    write-file /tmp/RoadSurvey-build/DD/Build/Intermediates.noindex/RoadSurvey.build/Release-iphoneos/RoadSurvey.build/RoadSurvey-all-non-framework-target-headers.hmap
+
+WriteAuxiliaryFile /tmp/RoadSurvey-build/DD/Build/Intermediates.noindex/RoadSurvey.build/Release-iphoneos/RoadSurvey.build/Objects-normal/arm64/RoadSurvey_const_extract_protocols.json (in target 'RoadSurvey' from project 'RoadSurvey')
+    cd /Users/lume/agent/repos/RoadSurvey-iOS
+    write-file /tmp/RoadSurvey-build/DD/Build/Intermediates.noindex/RoadSurvey.build/Release-iphoneos/RoadSurvey.build/Objects-normal/arm64/RoadSurvey_const_extract_protocols.json
+
+WriteAuxiliaryFile /tmp/RoadSurvey-build/DD/Build/Intermediates.noindex/RoadSurvey.build/Release-iphoneos/RoadSurvey.build/Objects-normal/arm64/RoadSurvey.SwiftFileList (in target 'RoadSurvey' from project 'RoadSurvey')
+    cd /Users/lume/agent/repos/RoadSurvey-iOS
+    write-file /tmp/RoadSurvey-build/DD/Build/Intermediates.noindex/RoadSurvey.build/Release-iphoneos/RoadSurvey.build/Objects-normal/arm64/RoadSurvey.SwiftFileList
+
+WriteAuxiliaryFile /tmp/RoadSurvey-build/DD/Build/Intermediates.noindex/RoadSurvey.build/Release-iphoneos/RoadSurvey.build/Objects-normal/arm64/RoadSurvey.SwiftConstValuesFileList (in target 'RoadSurvey' from project 'RoadSurvey')
+    cd /Users/lume/agent/repos/RoadSurvey-iOS
+    write-file /tmp/RoadSurvey-build/DD/Build/Intermediates.noindex/RoadSurvey.build/Release-iphoneos/RoadSurvey.build/Objects-normal/arm64/RoadSurvey.SwiftConstValuesFileList
+
+WriteAuxiliaryFile /tmp/RoadSurvey-build/DD/Build/Intermediates.noindex/RoadSurvey.build/Release-iphoneos/RoadSurvey.build/Objects-normal/arm64/RoadSurvey.LinkFileList (in target 'RoadSurvey' from project 'RoadSurvey')
+    cd /Users/lume/agent/repos/RoadSurvey-iOS
+    write-file /tmp/RoadSurvey-build/DD/Build/Intermediates.noindex/RoadSurvey.build/Release-iphoneos/RoadSurvey.build/Objects-normal/arm64/RoadSurvey.LinkFileList
+
+WriteAuxiliaryFile /tmp/RoadSurvey-build/DD/Build/Intermediates.noindex/RoadSurvey.build/Release-iphoneos/RoadSurvey.build/Objects-normal/arm64/RoadSurvey-OutputFileMap.json (in target 'RoadSurvey' from project 'RoadSurvey')
+    cd /Users/lume/agent/repos/RoadSurvey-iOS
+    write-file /tmp/RoadSurvey-build/DD/Build/Intermediates.noindex/RoadSurvey.build/Release-iphoneos/RoadSurvey.build/Objects-normal/arm64/RoadSurvey-OutputFileMap.json
+
+MkDir /tmp/RoadSurvey-build/DD/Build/Products/Release-iphoneos/RoadSurvey.app (in target 'RoadSurvey' from project 'RoadSurvey')
+    cd /Users/lume/agent/repos/RoadSurvey-iOS
+    /bin/mkdir -p /tmp/RoadSurvey-build/DD/Build/Products/Release-iphoneos/RoadSurvey.app
+
+ProcessInfoPlistFile /tmp/RoadSurvey-build/DD/Build/Products/Release-iphoneos/RoadSurvey.app/Info.plist /Users/lume/agent/repos/RoadSurvey-iOS/Info.plist (in target 'RoadSurvey' from project 'RoadSurvey')
+    cd /Users/lume/agent/repos/RoadSurvey-iOS
+    builtin-infoPlistUtility /Users/lume/agent/repos/RoadSurvey-iOS/Info.plist -producttype com.apple.product-type.application -genpkginfo /tmp/RoadSurvey-build/DD/Build/Products/Release-iphoneos/RoadSurvey.app/PkgInfo -expandbuildsettings -format binary -platform iphoneos -requiredArchitecture arm64 -o /tmp/RoadSurvey-build/DD/Build/Products/Release-iphoneos/RoadSurvey.app/Info.plist
+
+SwiftDriver RoadSurvey normal arm64 com.apple.xcode.tools.swift.compiler (in target 'RoadSurvey' from project 'RoadSurvey')
+    cd /Users/lume/agent/repos/RoadSurvey-iOS
+    builtin-SwiftDriver -- /Applications/Xcode-27.2.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swiftc -module-name RoadSurvey -O -whole-module-optimization @/tmp/RoadSurvey-build/DD/Build/Intermediates.noindex/RoadSurvey.build/Release-iphoneos/RoadSurvey.build/Objects-normal/arm64/RoadSurvey.SwiftFileList -enable-bare-slash-regex -enable-experimental-feature DebugDescriptionMacro -sdk /Applications/Xcode-27.2.app/Contents/Developer/Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS27.2.sdk -target arm64-apple-ios16.0 -g -module-cache-path /tmp/RoadSurvey-build/DD/ModuleCache.noindex -Xfrontend -serialize-debugging-options -swift-version 5 -I /tmp/RoadSurvey-build/DD/Build/Products/Release-iphoneos -F /tmp/RoadSurvey-build/DD/Build/Products/Release-iphoneos -c -num-threads 6 -Xcc -ivfsstatcache -Xcc /tmp/RoadSurvey-build/DD/SDKStatCaches.noindex/iphoneos27.2-24B8118-3b03797330bc191acecdfa5d9c340d10.sdkstatcache -output-file-map /tmp/RoadSurvey-build/DD/Build/Intermediates.noindex/RoadSurvey.build/Release-iphoneos/RoadSurvey.build/Objects-normal/arm64/RoadSurvey-OutputFileMap.json -save-temps -no-color-diagnostics -explicit-module-build -module-cache-path /tmp/RoadSurvey-build/DD/Build/Intermediates.noindex/SwiftExplicitPrecompiledModules -clang-scanner-module-cache-path /tmp/RoadSurvey-build/DD/ModuleCache.noindex -sdk-module-cache-path /tmp/RoadSurvey-build/DD/SDKExplicitPrecompiledModules -emit-dependencies -emit-module -emit-module-path /tmp/RoadSurvey-build/DD/Build/Intermediates.noindex/RoadSurvey.build/Release-iphoneos/RoadSurvey.build/Objects-normal/arm64/RoadSurvey.swiftmodule -serialize-diagnostics -dependency-scan-serialize-diagnostics-path /tmp/RoadSurvey-build/DD/Build/Intermediates.noindex/RoadSurvey.build/Release-iphoneos/RoadSurvey.build/Objects-normal/arm64/RoadSurvey-dependency-scan.dia -validate-clang-modules-once -clang-build-session-file /tmp/RoadSurvey-build/DD/ModuleCache.noindex/Session.modulevalidation -Xcc -fmodules-prune-interval\=86400 -Xcc -fmodules-prune-after\=345600 -emit-const-values -const-gather-protocols-list /tmp/RoadSurvey-build/DD/Build/Intermediates.noindex/RoadSurvey.build/Release-iphoneos/RoadSurvey.build/Objects-normal/arm64/RoadSurvey_const_extract_protocols.json -Xcc -iquote -Xcc /tmp/RoadSurvey-build/DD/Build/Intermediates.noindex/RoadSurvey.build/Release-iphoneos/RoadSurvey.build/RoadSurvey-generated-files.hmap -Xcc -I/tmp/RoadSurvey-build/DD/Build/Intermediates.noindex/RoadSurvey.build/Release-iphoneos/RoadSurvey.build/RoadSurvey-own-target-headers.hmap -Xcc -I/tmp/RoadSurvey-build/DD/Build/Intermediates.noindex/RoadSurvey.build/Release-iphoneos/RoadSurvey.build/RoadSurvey-all-target-headers.hmap -Xcc -iquote -Xcc /tmp/RoadSurvey-build/DD/Build/Intermediates.noindex/RoadSurvey.build/Release-iphoneos/RoadSurvey.build/RoadSurvey-project-headers.hmap -Xcc -I/tmp/RoadSurvey-build/DD/Build/Products/Release-iphoneos/include -Xcc -I/tmp/RoadSurvey-build/DD/Build/Intermediates.noindex/RoadSurvey.build/Release-iphoneos/RoadSurvey.build/DerivedSources-normal/arm64 -Xcc -I/tmp/RoadSurvey-build/DD/Build/Intermediates.noindex/RoadSurvey.build/Release-iphoneos/RoadSurvey.build/DerivedSources/arm64 -Xcc -I/tmp/RoadSurvey-build/DD/Build/Intermediates.noindex/RoadSurvey.build/Release-iphoneos/RoadSurvey.build/DerivedSources -emit-objc-header -emit-objc-header-path /tmp/RoadSurvey-build/DD/Build/Intermediates.noindex/RoadSurvey.build/Release-iphoneos/RoadSurvey.build/Objects-normal/arm64/RoadSurvey-Swift.h -working-directory /Users/lume/agent/repos/RoadSurvey-iOS -no-emit-module-separately-wmo
+
+SwiftDriver\ Compilation RoadSurvey normal arm64 com.apple.xcode.tools.swift.compiler (in target 'RoadSurvey' from project 'RoadSurvey')
+    cd /Users/lume/agent/repos/RoadSurvey-iOS
+    builtin-Swift-Compilation -- /Applications/Xcode-27.2.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swiftc -module-name RoadSurvey -O -whole-module-optimization @/tmp/RoadSurvey-build/DD/Build/Intermediates.noindex/RoadSurvey.build/Release-iphoneos/RoadSurvey.build/Objects-normal/arm64/RoadSurvey.SwiftFileList -enable-bare-slash-regex -enable-experimental-feature DebugDescriptionMacro -sdk /Applications/Xcode-27.2.app/Contents/Developer/Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS27.2.sdk -target arm64-apple-ios16.0 -g -module-cache-path /tmp/RoadSurvey-build/DD/ModuleCache.noindex -Xfrontend -serialize-debugging-options -swift-version 5 -I /tmp/RoadSurvey-build/DD/Build/Products/Release-iphoneos -F /tmp/RoadSurvey-build/DD/Build/Products/Release-iphoneos -c -num-threads 6 -Xcc -ivfsstatcache -Xcc /tmp/RoadSurvey-build/DD/SDKStatCaches.noindex/iphoneos27.2-24B8118-3b03797330bc191acecdfa5d9c340d10.sdkstatcache -output-file-map /tmp/RoadSurvey-build/DD/Build/Intermediates.noindex/RoadSurvey.build/Release-iphoneos/RoadSurvey.build/Objects-normal/arm64/RoadSurvey-OutputFileMap.json -save-temps -no-color-diagnostics -explicit-module-build -module-cache-path /tmp/RoadSurvey-build/DD/Build/Intermediates.noindex/SwiftExplicitPrecompiledModules -clang-scanner-module-cache-path /tmp/RoadSurvey-build/DD/ModuleCache.noindex -sdk-module-cache-path /tmp/RoadSurvey-build/DD/SDKExplicitPrecompiledModules -emit-dependencies -emit-module -emit-module-path /tmp/RoadSurvey-build/DD/Build/Intermediates.noindex/RoadSurvey.build/Release-iphoneos/RoadSurvey.build/Objects-normal/arm64/RoadSurvey.swiftmodule -serialize-diagnostics -dependency-scan-serialize-diagnostics-path /tmp/RoadSurvey-build/DD/Build/Intermediates.noindex/RoadSurvey.build/Release-iphoneos/RoadSurvey.build/Objects-normal/arm64/RoadSurvey-dependency-scan.dia -validate-clang-modules-once -clang-build-session-file /tmp/RoadSurvey-build/DD/ModuleCache.noindex/Session.modulevalidation -Xcc -fmodules-prune-interval\=86400 -Xcc -fmodules-prune-after\=345600 -emit-const-values -const-gather-protocols-list /tmp/RoadSurvey-build/DD/Build/Intermediates.noindex/RoadSurvey.build/Release-iphoneos/RoadSurvey.build/Objects-normal/arm64/RoadSurvey_const_extract_protocols.json -Xcc -iquote -Xcc /tmp/RoadSurvey-build/DD/Build/Intermediates.noindex/RoadSurvey.build/Release-iphoneos/RoadSurvey.build/RoadSurvey-generated-files.hmap -Xcc -I/tmp/RoadSurvey-build/DD/Build/Intermediates.noindex/RoadSurvey.build/Release-iphoneos/RoadSurvey.build/RoadSurvey-own-target-headers.hmap -Xcc -I/tmp/RoadSurvey-build/DD/Build/Intermediates.noindex/RoadSurvey.build/Release-iphoneos/RoadSurvey.build/RoadSurvey-all-target-headers.hmap -Xcc -iquote -Xcc /tmp/RoadSurvey-build/DD/Build/Intermediates.noindex/RoadSurvey.build/Release-iphoneos/RoadSurvey.build/RoadSurvey-project-headers.hmap -Xcc -I/tmp/RoadSurvey-build/DD/Build/Products/Release-iphoneos/include -Xcc -I/tmp/RoadSurvey-build/DD/Build/Intermediates.noindex/RoadSurvey.build/Release-iphoneos/RoadSurvey.build/DerivedSources-normal/arm64 -Xcc -I/tmp/RoadSurvey-build/DD/Build/Intermediates.noindex/RoadSurvey.build/Release-iphoneos/RoadSurvey.build/DerivedSources/arm64 -Xcc -I/tmp/RoadSurvey-build/DD/Build/Intermediates.noindex/RoadSurvey.build/Release-iphoneos/RoadSurvey.build/DerivedSources -emit-objc-header -emit-objc-header-path /tmp/RoadSurvey-build/DD/Build/Intermediates.noindex/RoadSurvey.build/Release-iphoneos/RoadSurvey.build/Objects-normal/arm64/RoadSurvey-Swift.h -working-directory /Users/lume/agent/repos/RoadSurvey-iOS -no-emit-module-separately-wmo
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/RoadSurvey-build/DD/SDKExplicitPrecompiledModules/_SwiftConcurrencyShims-7L2VWWXM7JN1U6LZLY1ZGYDIK.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/RoadSurvey-build/DD/SDKExplicitPrecompiledModules/_Builtin_float-1Q30BUNO8OHEIVJDNZ06J3844.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/RoadSurvey-build/DD/SDKExplicitPrecompiledModules/_Builtin_stddef-2XWTM210ICJHE8LCEC8N2Y3R5.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/RoadSurvey-build/DD/SDKExplicitPrecompiledModules/ptrcheck-BFAQ8ZE29V7IIR8HKGULC652W.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/RoadSurvey-build/DD/SDKExplicitPrecompiledModules/SwiftShims-6WZAWQDBL1J95Z5TC0XR3BJ5P.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/RoadSurvey-build/DD/SDKExplicitPrecompiledModules/_Builtin_stdbool-7SYQIJ07FYF87GENOFL6MQ1J8.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/RoadSurvey-build/DD/SDKExplicitPrecompiledModules/_AvailabilityInternal-CDP487TKWT2YVZ50ZLN1UTRAG.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/RoadSurvey-build/DD/SDKExplicitPrecompiledModules/_Builtin_stdarg-8DA4J6UBE9FHS2RBCASDPFVEW.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/RoadSurvey-build/DD/SDKExplicitPrecompiledModules/ptrauth-6GY0IFFW90E20BJZ0Y9Z96WYS.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/RoadSurvey-build/DD/SDKExplicitPrecompiledModules/DeveloperToolsSupport-BN23E3YIDZS1H16ZVNG31NY5T.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/RoadSurvey-build/DD/SDKExplicitPrecompiledModules/_DarwinFoundation1-N74GS8XOMVLV8K2H2W5USISM.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/RoadSurvey-build/DD/SDKExplicitPrecompiledModules/_Builtin_limits-2Y26OESJ7P7EXT81HS973WJV7.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/RoadSurvey-build/DD/SDKExplicitPrecompiledModules/_DarwinFoundation2-7UOLXF6E7VP4E1ZEMJ17D1LI.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/RoadSurvey-build/DD/SDKExplicitPrecompiledModules/_Builtin_tgmath-3CTNWB4CEHQUEJ3WIGNYDOILO.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/RoadSurvey-build/DD/SDKExplicitPrecompiledModules/_Builtin_stdint-BHCHLPZS82YRH0W58UGLF5SNO.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/RoadSurvey-build/DD/SDKExplicitPrecompiledModules/string_h-CKYOVKAVLNUAYNOBGJPA52K8G.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/RoadSurvey-build/DD/SDKExplicitPrecompiledModules/sys_types-4JGVI85DA2LD4NHM2E16G8592.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/RoadSurvey-build/DD/SDKExplicitPrecompiledModules/_Builtin_stdatomic-B3OEB2Z65PECEDUWJ85JBKAR3.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/RoadSurvey-build/DD/SDKExplicitPrecompiledModules/_Builtin_intrinsics-2RP8DCNE2YYKZFOWJIIXZRYBA.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/RoadSurvey-build/DD/SDKExplicitPrecompiledModules/_DarwinFoundation3-7Z461QKY1SKTT1ZDNNTZ8P950.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/RoadSurvey-build/DD/SDKExplicitPrecompiledModules/_Builtin_inttypes-ADZIYC4YHO86AFK7PPN2OUWRS.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/RoadSurvey-build/DD/SDKExplicitPrecompiledModules/simd-EOKWJE81ZDG3ZHB96820QLCUA.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/RoadSurvey-build/DD/SDKExplicitPrecompiledModules/Darwin-ALUGEJCVFKUQCPQA9A0Q5SHHD.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/RoadSurvey-build/DD/SDKExplicitPrecompiledModules/ObjectiveC-DBU8XMQE2P31RJHWOFM4B8N7S.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/RoadSurvey-build/DD/SDKExplicitPrecompiledModules/MachO-8ARP4CH9ACESN57XTL81M5R4U.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/RoadSurvey-build/DD/SDKExplicitPrecompiledModules/Spatial-6TMF0G91M2E3FMAAZ0OZGTT60.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/RoadSurvey-build/DD/SDKExplicitPrecompiledModules/os_object-4KKCWM2TX3BIOL7D5DKZCIJFV.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/RoadSurvey-build/DD/SDKExplicitPrecompiledModules/os_workgroup-5MWA9AWTN0ID7HEEER9WQLXJZ.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/RoadSurvey-build/DD/SDKExplicitPrecompiledModules/Dispatch-2431UNP2228EH95QIFX7PG2U4.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/RoadSurvey-build/DD/SDKExplicitPrecompiledModules/XPC-2UCLX0IXE9WF9BLT1GFAENAJE.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/RoadSurvey-build/DD/SDKExplicitPrecompiledModules/CoreFoundation-566AIZ103YXTCC1ES1OVJFD7Q.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/RoadSurvey-build/DD/SDKExplicitPrecompiledModules/os-1Y15OK5FTTMZ3TNUCVHU6ANTY.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/RoadSurvey-build/DD/SDKExplicitPrecompiledModules/CoreAudioTypes-OWTCS9SLHWI9X5M8UEIF0B0R.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/RoadSurvey-build/DD/SDKExplicitPrecompiledModules/CoreGraphics-DOJSRZIF9LWRJXJY71AA100UB.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/RoadSurvey-build/DD/SDKExplicitPrecompiledModules/Security-3LTDGNNHMFOCW6JV57Z7V4V1Q.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/RoadSurvey-build/DD/SDKExplicitPrecompiledModules/CFNetwork-D4Q5ZVPJULN14UZWUNGOI4JQ7.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/RoadSurvey-build/DD/SDKExplicitPrecompiledModules/CoreAudio-62RSJYFAM6YXI26XM8JCCW3KT.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/RoadSurvey-build/DD/SDKExplicitPrecompiledModules/Foundation-9QVPRDJ8LSIB17E2O4QAP5S1I.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/RoadSurvey-build/DD/SDKExplicitPrecompiledModules/CoreText-27LZF9RUBT1N9XEPS0GDS0LTS.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/RoadSurvey-build/DD/SDKExplicitPrecompiledModules/ImageIO-8AQXMDKN1VWSM2DV2XQD165EN.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/RoadSurvey-build/DD/SDKExplicitPrecompiledModules/UIUtilities-4WLW0M1AG7N20GD737P40KN4R.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/RoadSurvey-build/DD/SDKExplicitPrecompiledModules/DataDetection-14R2GQCQ6WJMKSRB9CNMUSP57.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/RoadSurvey-build/DD/SDKExplicitPrecompiledModules/_LocationEssentials-2NK5DFQL5VECG04PYL7VCP7QN.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/RoadSurvey-build/DD/SDKExplicitPrecompiledModules/OSLog-9I92TNPT91V5MICUTSIV03DRY.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/RoadSurvey-build/DD/SDKExplicitPrecompiledModules/UserNotifications-61TOLOSMIXOTQI05WOLK84UUY.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/RoadSurvey-build/DD/SDKExplicitPrecompiledModules/CoreTransferable-1SJPQEB7S61HGMS9ASZ7UHK6Z.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/RoadSurvey-build/DD/SDKExplicitPrecompiledModules/IOSurface-EQPK4MT75ADE9RWTHBOCRX8HK.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/RoadSurvey-build/DD/SDKExplicitPrecompiledModules/CoreLocation-AFA2PJHCJZFYTA69IQAW9KNFF.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/RoadSurvey-build/DD/SDKExplicitPrecompiledModules/FileProvider-AXGVR8H6JZIBTHPKFWNHVSMHC.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/RoadSurvey-build/DD/SDKExplicitPrecompiledModules/Accessibility-61RD6AKE9HGWP1OUJX5D3NX2O.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/RoadSurvey-build/DD/SDKExplicitPrecompiledModules/CoreData-2DCHYVA3QXMAR75L7D5R5V21R.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/RoadSurvey-build/DD/SDKExplicitPrecompiledModules/UniformTypeIdentifiers-7Y0NZESXSSWI3QZAMB1LBFW5V.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/RoadSurvey-build/DD/SDKExplicitPrecompiledModules/Symbols-9XBQWGC0XM1RN3PEHXW5VOG50.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/RoadSurvey-build/DD/SDKExplicitPrecompiledModules/OpenGLES-DAZIBAOCDBRFXAF7ELWAQDKSP.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/RoadSurvey-build/DD/SDKExplicitPrecompiledModules/CoreMotion-460VK0QDVU0TMMSSMJQUCLWKH.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/RoadSurvey-build/DD/SDKExplicitPrecompiledModules/Metal-AZ51AFYLHQRQ8ZQ7OIU9P05R2.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/RoadSurvey-build/DD/SDKExplicitPrecompiledModules/CoreVideo-3JEKC9YRH7IXBMT08CYU3BSK5.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/RoadSurvey-build/DD/SDKExplicitPrecompiledModules/QuartzCore-3FX8XQTLS7CGL70FHKM8ARFTJ.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/RoadSurvey-build/DD/SDKExplicitPrecompiledModules/CoreMedia-81A6UP23BI3II5HZHXWM3KNCV.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/RoadSurvey-build/DD/SDKExplicitPrecompiledModules/CoreImage-7KG6RU1LT4LAVZOV7RK6W7V9U.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/RoadSurvey-build/DD/SDKExplicitPrecompiledModules/SwiftUICore-3R1EH184OD2L6AKTRD1C73SWS.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/RoadSurvey-build/DD/SDKExplicitPrecompiledModules/UIKit-5TZCZPUIIMJSNZ872XP4XJJK3.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/RoadSurvey-build/DD/SDKExplicitPrecompiledModules/SwiftUI-67GZMBIGVKX3LWW1L1FWAZNOL.pcm
+
+SwiftCompile normal arm64 Compiling\ RoadMath.swift,\ SessionWriter.swift,\ RoadRecorder.swift,\ RoadSurveyApp.swift /Users/lume/agent/repos/RoadSurvey-iOS/Sources/RoadMath.swift /Users/lume/agent/repos/RoadSurvey-iOS/Sources/SessionWriter.swift /Users/lume/agent/repos/RoadSurvey-iOS/Sources/RoadRecorder.swift /Users/lume/agent/repos/RoadSurvey-iOS/Sources/RoadSurveyApp.swift /Applications/Xcode-27.2.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/iphoneos/prebuilt-modules/27.2/DataDetection.swiftmodule/arm64e-apple-ios.swiftmodule /Applications/Xcode-27.2.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/iphoneos/prebuilt-modules/27.2/Darwin.swiftmodule/arm64e-apple-ios.swiftmodule /Applications/Xcode-27.2.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/iphoneos/prebuilt-modules/27.2/Dispatch.swiftmodule/arm64e-apple-ios.swiftmodule /Applications/Xcode-27.2.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/iphoneos/prebuilt-modules/27.2/SwiftUI.swiftmodule/arm64e-apple-ios.swiftmodule /Applications/Xcode-27.2.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/iphoneos/prebuilt-modules/27.2/FileProvider.swiftmodule/arm64e-apple-ios.swiftmodule /Applications/Xcode-27.2.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/iphoneos/prebuilt-modules/27.2/CoreTransferable.swiftmodule/arm64e-apple-ios.swiftmodule /Applications/Xcode-27.2.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/iphoneos/prebuilt-modules/27.2/Foundation.swiftmodule/arm64e-apple-ios.swiftmodule /Applications/Xcode-27.2.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/iphoneos/prebuilt-modules/27.2/Symbols.swiftmodule/arm64e-apple-ios.swiftmodule /Applications/Xcode-27.2.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/iphoneos/prebuilt-modules/27.2/UniformTypeIdentifiers.swiftmodule/arm64e-apple-ios.swiftmodule /Applications/Xcode-27.2.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/iphoneos/prebuilt-modules/27.2/QuartzCore.swiftmodule/arm64e-apple-ios.swiftmodule /Applications/Xcode-27.2.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/iphoneos/prebuilt-modules/27.2/CoreMotion.swiftmodule/arm64e-apple-ios.swiftmodule /Applications/Xcode-27.2.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/iphoneos/prebuilt-modules/27.2/Swift.swiftmodule/arm64e-apple-ios.swiftmodule /Applications/Xcode-27.2.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/iphoneos/prebuilt-modules/27.2/_Builtin_float.swiftmodule/arm64e-apple-ios.swiftmodule /Applications/Xcode-27.2.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/iphoneos/prebuilt-modules/27.2/Spatial.swiftmodule/arm64e-apple-ios.swiftmodule /Applications/Xcode-27.2.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/iphoneos/prebuilt-modules/27.2/_DarwinFoundation1.swiftmodule/arm64e-apple-ios.swiftmodule /Applications/Xcode-27.2.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/iphoneos/prebuilt-modules/27.2/os.swiftmodule/arm64e-apple-ios.swiftmodule /Applications/Xcode-27.2.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/iphoneos/prebuilt-modules/27.2/Metal.swiftmodule/arm64e-apple-ios.swiftmodule /Applications/Xcode-27.2.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/iphoneos/prebuilt-modules/27.2/CoreAudio.swiftmodule/arm64e-apple-ios.swiftmodule /Applications/Xcode-27.2.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/iphoneos/prebuilt-modules/27.2/Accessibility.swiftmodule/arm64e-apple-ios.swiftmodule /Applications/Xcode-27.2.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/iphoneos/prebuilt-modules/27.2/_StringProcessing.swiftmodule/arm64e-apple-ios.swiftmodule /Applications/Xcode-27.2.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/iphoneos/prebuilt-modules/27.2/CoreMedia.swiftmodule/arm64e-apple-ios.swiftmodule /Applications/Xcode-27.2.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/iphoneos/prebuilt-modules/27.2/_Concurrency.swiftmodule/arm64e-apple-ios.swiftmodule /Applications/Xcode-27.2.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/iphoneos/prebuilt-modules/27.2/ImageIO.swiftmodule/arm64e-apple-ios.swiftmodule /Applications/Xcode-27.2.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/iphoneos/prebuilt-modules/27.2/CoreLocation.swiftmodule/arm64e-apple-ios.swiftmodule /Applications/Xcode-27.2.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/iphoneos/prebuilt-modules/27.2/XPC.swiftmodule/arm64e-apple-ios.swiftmodule /Applications/Xcode-27.2.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/iphoneos/prebuilt-modules/27.2/Observation.swiftmodule/arm64e-apple-ios.swiftmodule /Applications/Xcode-27.2.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/iphoneos/prebuilt-modules/27.2/CoreText.swiftmodule/arm64e-apple-ios.swiftmodule /Applications/Xcode-27.2.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/iphoneos/prebuilt-modules/27.2/CoreGraphics.swiftmodule/arm64e-apple-ios.swiftmodule /Applications/Xcode-27.2.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/iphoneos/prebuilt-modules/27.2/simd.swiftmodule/arm64e-apple-ios.swiftmodule /Applications/Xcode-27.2.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/iphoneos/prebuilt-modules/27.2/CoreFoundation.swiftmodule/arm64e-apple-ios.swiftmodule /Applications/Xcode-27.2.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/iphoneos/prebuilt-modules/27.2/SwiftUICore.swiftmodule/arm64e-apple-ios.swiftmodule /Applications/Xcode-27.2.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/iphoneos/prebuilt-modules/27.2/_DarwinFoundation3.swiftmodule/arm64e-apple-ios.swiftmodule /Applications/Xcode-27.2.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/iphoneos/prebuilt-modules/27.2/OSLog.swiftmodule/arm64e-apple-ios.swiftmodule /Applications/Xcode-27.2.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/iphoneos/prebuilt-modules/27.2/Combine.swiftmodule/arm64e-apple-ios.swiftmodule /Applications/Xcode-27.2.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/iphoneos/prebuilt-modules/27.2/CoreVideo.swiftmodule/arm64e-apple-ios.swiftmodule /Applications/Xcode-27.2.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/iphoneos/prebuilt-modules/27.2/UIKit.swiftmodule/arm64e-apple-ios.swiftmodule /Applications/Xcode-27.2.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/iphoneos/prebuilt-modules/27.2/CoreData.swiftmodule/arm64e-apple-ios.swiftmodule /Applications/Xcode-27.2.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/iphoneos/prebuilt-modules/27.2/ObjectiveC.swiftmodule/arm64e-apple-ios.swiftmodule /Applications/Xcode-27.2.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/iphoneos/prebuilt-modules/27.2/_DarwinFoundation2.swiftmodule/arm64e-apple-ios.swiftmodule /Applications/Xcode-27.2.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/iphoneos/prebuilt-modules/27.2/CoreImage.swiftmodule/arm64e-apple-ios.swiftmodule /Applications/Xcode-27.2.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/iphoneos/prebuilt-modules/27.2/DeveloperToolsSupport.swiftmodule/arm64e-apple-ios.swiftmodule /Applications/Xcode-27.2.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/iphoneos/prebuilt-modules/27.2/System.swiftmodule/arm64e-apple-ios.swiftmodule /tmp/RoadSurvey-build/DD/SDKExplicitPrecompiledModules/CoreMotion-460VK0QDVU0TMMSSMJQUCLWKH.pcm /tmp/RoadSurvey-build/DD/SDKExplicitPrecompiledModules/_Builtin_float-1Q30BUNO8OHEIVJDNZ06J3844.pcm /tmp/RoadSurvey-build/DD/SDKExplicitPrecompiledModules/CoreGraphics-DOJSRZIF9LWRJXJY71AA100UB.pcm /tmp/RoadSurvey-build/DD/SDKExplicitPrecompiledModules/_LocationEssentials-2NK5DFQL5VECG04PYL7VCP7QN.pcm /tmp/RoadSurvey-build/DD/SDKExplicitPrecompiledModules/_Builtin_stddef-2XWTM210ICJHE8LCEC8N2Y3R5.pcm /tmp/RoadSurvey-build/DD/SDKExplicitPrecompiledModules/_Builtin_intrinsics-2RP8DCNE2YYKZFOWJIIXZRYBA.pcm /tmp/RoadSurvey-build/DD/SDKExplicitPrecompiledModules/_DarwinFoundation1-N74GS8XOMVLV8K2H2W5USISM.pcm /tmp/RoadSurvey-build/DD/SDKExplicitPrecompiledModules/ptrauth-6GY0IFFW90E20BJZ0Y9Z96WYS.pcm /tmp/RoadSurvey-build/DD/SDKExplicitPrecompiledModules/os_object-4KKCWM2TX3BIOL7D5DKZCIJFV.pcm /tmp/RoadSurvey-build/DD/SDKExplicitPrecompiledModules/CoreAudio-62RSJYFAM6YXI26XM8JCCW3KT.pcm /tmp/RoadSurvey-build/DD/SDKExplicitPrecompiledModules/_AvailabilityInternal-CDP487TKWT2YVZ50ZLN1UTRAG.pcm /tmp/RoadSurvey-build/DD/SDKExplicitPrecompiledModules/CoreText-27LZF9RUBT1N9XEPS0GDS0LTS.pcm /tmp/RoadSurvey-build/DD/SDKExplicitPrecompiledModules/os-1Y15OK5FTTMZ3TNUCVHU6ANTY.pcm /tmp/RoadSurvey-build/DD/SDKExplicitPrecompiledModules/DataDetection-14R2GQCQ6WJMKSRB9CNMUSP57.pcm /tmp/RoadSurvey-build/DD/SDKExplicitPrecompiledModules/os_workgroup-5MWA9AWTN0ID7HEEER9WQLXJZ.pcm /tmp/RoadSurvey-build/DD/SDKExplicitPrecompiledModules/_DarwinFoundation2-7UOLXF6E7VP4E1ZEMJ17D1LI.pcm /tmp/RoadSurvey-build/DD/SDKExplicitPrecompiledModules/ptrcheck-BFAQ8ZE29V7IIR8HKGULC652W.pcm /tmp/RoadSurvey-build/DD/SDKExplicitPrecompiledModules/CoreVideo-3JEKC9YRH7IXBMT08CYU3BSK5.pcm /tmp/RoadSurvey-build/DD/SDKExplicitPrecompiledModules/DeveloperToolsSupport-BN23E3YIDZS1H16ZVNG31NY5T.pcm /tmp/RoadSurvey-build/DD/SDKExplicitPrecompiledModules/ObjectiveC-DBU8XMQE2P31RJHWOFM4B8N7S.pcm /tmp/RoadSurvey-build/DD/SDKExplicitPrecompiledModules/CoreImage-7KG6RU1LT4LAVZOV7RK6W7V9U.pcm /tmp/RoadSurvey-build/DD/SDKExplicitPrecompiledModules/Dispatch-2431UNP2228EH95QIFX7PG2U4.pcm /tmp/RoadSurvey-build/DD/SDKExplicitPrecompiledModules/_Builtin_stdbool-7SYQIJ07FYF87GENOFL6MQ1J8.pcm /tmp/RoadSurvey-build/DD/SDKExplicitPrecompiledModules/Security-3LTDGNNHMFOCW6JV57Z7V4V1Q.pcm /tmp/RoadSurvey-build/DD/SDKExplicitPrecompiledModules/MachO-8ARP4CH9ACESN57XTL81M5R4U.pcm /tmp/RoadSurvey-build/DD/SDKExplicitPrecompiledModules/_Builtin_tgmath-3CTNWB4CEHQUEJ3WIGNYDOILO.pcm /tmp/RoadSurvey-build/DD/SDKExplicitPrecompiledModules/OSLog-9I92TNPT91V5MICUTSIV03DRY.pcm /tmp/RoadSurvey-build/DD/SDKExplicitPrecompiledModules/UIKit-5TZCZPUIIMJSNZ872XP4XJJK3.pcm /tmp/RoadSurvey-build/DD/SDKExplicitPrecompiledModules/Symbols-9XBQWGC0XM1RN3PEHXW5VOG50.pcm /tmp/RoadSurvey-build/DD/SDKExplicitPrecompiledModules/_Builtin_stdint-BHCHLPZS82YRH0W58UGLF5SNO.pcm /tmp/RoadSurvey-build/DD/SDKExplicitPrecompiledModules/ImageIO-8AQXMDKN1VWSM2DV2XQD165EN.pcm /tmp/RoadSurvey-build/DD/SDKExplicitPrecompiledModules/OpenGLES-DAZIBAOCDBRFXAF7ELWAQDKSP.pcm /tmp/RoadSurvey-build/DD/SDKExplicitPrecompiledModules/CFNetwork-D4Q5ZVPJULN14UZWUNGOI4JQ7.pcm /tmp/RoadSurvey-build/DD/SDKExplicitPrecompiledModules/_Builtin_limits-2Y26OESJ7P7EXT81HS973WJV7.pcm /tmp/RoadSurvey-build/DD/SDKExplicitPrecompiledModules/Darwin-ALUGEJCVFKUQCPQA9A0Q5SHHD.pcm /tmp/RoadSurvey-build/DD/SDKExplicitPrecompiledModules/Foundation-9QVPRDJ8LSIB17E2O4QAP5S1I.pcm /tmp/RoadSurvey-build/DD/SDKExplicitPrecompiledModules/CoreFoundation-566AIZ103YXTCC1ES1OVJFD7Q.pcm /tmp/RoadSurvey-build/DD/SDKExplicitPrecompiledModules/CoreLocation-AFA2PJHCJZFYTA69IQAW9KNFF.pcm /tmp/RoadSurvey-build/DD/SDKExplicitPrecompiledModules/CoreTransferable-1SJPQEB7S61HGMS9ASZ7UHK6Z.pcm /tmp/RoadSurvey-build/DD/SDKExplicitPrecompiledModules/XPC-2UCLX0IXE9WF9BLT1GFAENAJE.pcm /tmp/RoadSurvey-build/DD/SDKExplicitPrecompiledModules/sys_types-4JGVI85DA2LD4NHM2E16G8592.pcm /tmp/RoadSurvey-build/DD/SDKExplicitPrecompiledModules/Accessibility-61RD6AKE9HGWP1OUJX5D3NX2O.pcm /tmp/RoadSurvey-build/DD/SDKExplicitPrecompiledModules/UniformTypeIdentifiers-7Y0NZESXSSWI3QZAMB1LBFW5V.pcm /tmp/RoadSurvey-build/DD/SDKExplicitPrecompiledModules/_Builtin_stdatomic-B3OEB2Z65PECEDUWJ85JBKAR3.pcm /tmp/RoadSurvey-build/DD/SDKExplicitPrecompiledModules/SwiftShims-6WZAWQDBL1J95Z5TC0XR3BJ5P.pcm /tmp/RoadSurvey-build/DD/SDKExplicitPrecompiledModules/SwiftUICore-3R1EH184OD2L6AKTRD1C73SWS.pcm /tmp/RoadSurvey-build/DD/SDKExplicitPrecompiledModules/CoreMedia-81A6UP23BI3II5HZHXWM3KNCV.pcm /tmp/RoadSurvey-build/DD/SDKExplicitPrecompiledModules/SwiftUI-67GZMBIGVKX3LWW1L1FWAZNOL.pcm /tmp/RoadSurvey-build/DD/SDKExplicitPrecompiledModules/IOSurface-EQPK4MT75ADE9RWTHBOCRX8HK.pcm /tmp/RoadSurvey-build/DD/SDKExplicitPrecompiledModules/UserNotifications-61TOLOSMIXOTQI05WOLK84UUY.pcm /tmp/RoadSurvey-build/DD/SDKExplicitPrecompiledModules/CoreAudioTypes-OWTCS9SLHWI9X5M8UEIF0B0R.pcm /tmp/RoadSurvey-build/DD/SDKExplicitPrecompiledModules/UIUtilities-4WLW0M1AG7N20GD737P40KN4R.pcm /tmp/RoadSurvey-build/DD/SDKExplicitPrecompiledModules/_Builtin_stdarg-8DA4J6UBE9FHS2RBCASDPFVEW.pcm /tmp/RoadSurvey-build/DD/SDKExplicitPrecompiledModules/simd-EOKWJE81ZDG3ZHB96820QLCUA.pcm /tmp/RoadSurvey-build/DD/SDKExplicitPrecompiledModules/CoreData-2DCHYVA3QXMAR75L7D5R5V21R.pcm /tmp/RoadSurvey-build/DD/SDKExplicitPrecompiledModules/Metal-AZ51AFYLHQRQ8ZQ7OIU9P05R2.pcm /tmp/RoadSurvey-build/DD/SDKExplicitPrecompiledModules/_Builtin_inttypes-ADZIYC4YHO86AFK7PPN2OUWRS.pcm /tmp/RoadSurvey-build/DD/SDKExplicitPrecompiledModules/string_h-CKYOVKAVLNUAYNOBGJPA52K8G.pcm /tmp/RoadSurvey-build/DD/SDKExplicitPrecompiledModules/_DarwinFoundation3-7Z461QKY1SKTT1ZDNNTZ8P950.pcm /tmp/RoadSurvey-build/DD/SDKExplicitPrecompiledModules/_SwiftConcurrencyShims-7L2VWWXM7JN1U6LZLY1ZGYDIK.pcm /tmp/RoadSurvey-build/DD/SDKExplicitPrecompiledModules/QuartzCore-3FX8XQTLS7CGL70FHKM8ARFTJ.pcm /tmp/RoadSurvey-build/DD/SDKExplicitPrecompiledModules/Spatial-6TMF0G91M2E3FMAAZ0OZGTT60.pcm /tmp/RoadSurvey-build/DD/SDKExplicitPrecompiledModules/FileProvider-AXGVR8H6JZIBTHPKFWNHVSMHC.pcm /tmp/RoadSurvey-build/DD/Build/Intermediates.noindex/RoadSurvey.build/Release-iphoneos/RoadSurvey.build/Objects-normal/arm64/RoadSurvey-dependencies-1.json (in target 'RoadSurvey' from project 'RoadSurvey')
+
+SwiftCompile normal arm64 (in target 'RoadSurvey' from project 'RoadSurvey')
+    cd /Users/lume/agent/repos/RoadSurvey-iOS
+    
+
+SwiftDriverJobDiscovery normal arm64 Compiling RoadMath.swift, SessionWriter.swift, RoadRecorder.swift, RoadSurveyApp.swift (in target 'RoadSurvey' from project 'RoadSurvey')
+
+SwiftDriver\ Compilation\ Requirements RoadSurvey normal arm64 com.apple.xcode.tools.swift.compiler (in target 'RoadSurvey' from project 'RoadSurvey')
+    cd /Users/lume/agent/repos/RoadSurvey-iOS
+    builtin-Swift-Compilation-Requirements -- /Applications/Xcode-27.2.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swiftc -module-name RoadSurvey -O -whole-module-optimization @/tmp/RoadSurvey-build/DD/Build/Intermediates.noindex/RoadSurvey.build/Release-iphoneos/RoadSurvey.build/Objects-normal/arm64/RoadSurvey.SwiftFileList -enable-bare-slash-regex -enable-experimental-feature DebugDescriptionMacro -sdk /Applications/Xcode-27.2.app/Contents/Developer/Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS27.2.sdk -target arm64-apple-ios16.0 -g -module-cache-path /tmp/RoadSurvey-build/DD/ModuleCache.noindex -Xfrontend -serialize-debugging-options -swift-version 5 -I /tmp/RoadSurvey-build/DD/Build/Products/Release-iphoneos -F /tmp/RoadSurvey-build/DD/Build/Products/Release-iphoneos -c -num-threads 6 -Xcc -ivfsstatcache -Xcc /tmp/RoadSurvey-build/DD/SDKStatCaches.noindex/iphoneos27.2-24B8118-3b03797330bc191acecdfa5d9c340d10.sdkstatcache -output-file-map /tmp/RoadSurvey-build/DD/Build/Intermediates.noindex/RoadSurvey.build/Release-iphoneos/RoadSurvey.build/Objects-normal/arm64/RoadSurvey-OutputFileMap.json -save-temps -no-color-diagnostics -explicit-module-build -module-cache-path /tmp/RoadSurvey-build/DD/Build/Intermediates.noindex/SwiftExplicitPrecompiledModules -clang-scanner-module-cache-path /tmp/RoadSurvey-build/DD/ModuleCache.noindex -sdk-module-cache-path /tmp/RoadSurvey-build/DD/SDKExplicitPrecompiledModules -emit-dependencies -emit-module -emit-module-path /tmp/RoadSurvey-build/DD/Build/Intermediates.noindex/RoadSurvey.build/Release-iphoneos/RoadSurvey.build/Objects-normal/arm64/RoadSurvey.swiftmodule -serialize-diagnostics -dependency-scan-serialize-diagnostics-path /tmp/RoadSurvey-build/DD/Build/Intermediates.noindex/RoadSurvey.build/Release-iphoneos/RoadSurvey.build/Objects-normal/arm64/RoadSurvey-dependency-scan.dia -validate-clang-modules-once -clang-build-session-file /tmp/RoadSurvey-build/DD/ModuleCache.noindex/Session.modulevalidation -Xcc -fmodules-prune-interval\=86400 -Xcc -fmodules-prune-after\=345600 -emit-const-values -const-gather-protocols-list /tmp/RoadSurvey-build/DD/Build/Intermediates.noindex/RoadSurvey.build/Release-iphoneos/RoadSurvey.build/Objects-normal/arm64/RoadSurvey_const_extract_protocols.json -Xcc -iquote -Xcc /tmp/RoadSurvey-build/DD/Build/Intermediates.noindex/RoadSurvey.build/Release-iphoneos/RoadSurvey.build/RoadSurvey-generated-files.hmap -Xcc -I/tmp/RoadSurvey-build/DD/Build/Intermediates.noindex/RoadSurvey.build/Release-iphoneos/RoadSurvey.build/RoadSurvey-own-target-headers.hmap -Xcc -I/tmp/RoadSurvey-build/DD/Build/Intermediates.noindex/RoadSurvey.build/Release-iphoneos/RoadSurvey.build/RoadSurvey-all-target-headers.hmap -Xcc -iquote -Xcc /tmp/RoadSurvey-build/DD/Build/Intermediates.noindex/RoadSurvey.build/Release-iphoneos/RoadSurvey.build/RoadSurvey-project-headers.hmap -Xcc -I/tmp/RoadSurvey-build/DD/Build/Products/Release-iphoneos/include -Xcc -I/tmp/RoadSurvey-build/DD/Build/Intermediates.noindex/RoadSurvey.build/Release-iphoneos/RoadSurvey.build/DerivedSources-normal/arm64 -Xcc -I/tmp/RoadSurvey-build/DD/Build/Intermediates.noindex/RoadSurvey.build/Release-iphoneos/RoadSurvey.build/DerivedSources/arm64 -Xcc -I/tmp/RoadSurvey-build/DD/Build/Intermediates.noindex/RoadSurvey.build/Release-iphoneos/RoadSurvey.build/DerivedSources -emit-objc-header -emit-objc-header-path /tmp/RoadSurvey-build/DD/Build/Intermediates.noindex/RoadSurvey.build/Release-iphoneos/RoadSurvey.build/Objects-normal/arm64/RoadSurvey-Swift.h -working-directory /Users/lume/agent/repos/RoadSurvey-iOS -no-emit-module-separately-wmo
+
+SwiftMergeGeneratedHeaders /tmp/RoadSurvey-build/DD/Build/Intermediates.noindex/RoadSurvey.build/Release-iphoneos/RoadSurvey.build/DerivedSources/RoadSurvey-Swift.h /tmp/RoadSurvey-build/DD/Build/Intermediates.noindex/RoadSurvey.build/Release-iphoneos/RoadSurvey.build/Objects-normal/arm64/RoadSurvey-Swift.h (in target 'RoadSurvey' from project 'RoadSurvey')
+    cd /Users/lume/agent/repos/RoadSurvey-iOS
+    builtin-swiftHeaderTool -arch arm64 /tmp/RoadSurvey-build/DD/Build/Intermediates.noindex/RoadSurvey.build/Release-iphoneos/RoadSurvey.build/Objects-normal/arm64/RoadSurvey-Swift.h -o /tmp/RoadSurvey-build/DD/Build/Intermediates.noindex/RoadSurvey.build/Release-iphoneos/RoadSurvey.build/DerivedSources/RoadSurvey-Swift.h
+
+Copy /tmp/RoadSurvey-build/DD/Build/Products/Release-iphoneos/RoadSurvey.swiftmodule/arm64-apple-ios.swiftmodule /tmp/RoadSurvey-build/DD/Build/Intermediates.noindex/RoadSurvey.build/Release-iphoneos/RoadSurvey.build/Objects-normal/arm64/RoadSurvey.swiftmodule (in target 'RoadSurvey' from project 'RoadSurvey')
+    cd /Users/lume/agent/repos/RoadSurvey-iOS
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -strip-unsigned-binaries -strip-deterministic -strip-tool /Applications/Xcode-27.2.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/strip -resolve-src-symlinks -rename /tmp/RoadSurvey-build/DD/Build/Intermediates.noindex/RoadSurvey.build/Release-iphoneos/RoadSurvey.build/Objects-normal/arm64/RoadSurvey.swiftmodule /tmp/RoadSurvey-build/DD/Build/Products/Release-iphoneos/RoadSurvey.swiftmodule/arm64-apple-ios.swiftmodule
+
+Copy /tmp/RoadSurvey-build/DD/Build/Products/Release-iphoneos/RoadSurvey.swiftmodule/arm64-apple-ios.swiftdoc /tmp/RoadSurvey-build/DD/Build/Intermediates.noindex/RoadSurvey.build/Release-iphoneos/RoadSurvey.build/Objects-normal/arm64/RoadSurvey.swiftdoc (in target 'RoadSurvey' from project 'RoadSurvey')
+    cd /Users/lume/agent/repos/RoadSurvey-iOS
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -strip-unsigned-binaries -strip-deterministic -strip-tool /Applications/Xcode-27.2.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/strip -resolve-src-symlinks -rename /tmp/RoadSurvey-build/DD/Build/Intermediates.noindex/RoadSurvey.build/Release-iphoneos/RoadSurvey.build/Objects-normal/arm64/RoadSurvey.swiftdoc /tmp/RoadSurvey-build/DD/Build/Products/Release-iphoneos/RoadSurvey.swiftmodule/arm64-apple-ios.swiftdoc
+
+Copy /tmp/RoadSurvey-build/DD/Build/Products/Release-iphoneos/RoadSurvey.swiftmodule/arm64-apple-ios.abi.json /tmp/RoadSurvey-build/DD/Build/Intermediates.noindex/RoadSurvey.build/Release-iphoneos/RoadSurvey.build/Objects-normal/arm64/RoadSurvey.abi.json (in target 'RoadSurvey' from project 'RoadSurvey')
+    cd /Users/lume/agent/repos/RoadSurvey-iOS
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -strip-unsigned-binaries -strip-deterministic -strip-tool /Applications/Xcode-27.2.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/strip -resolve-src-symlinks -rename /tmp/RoadSurvey-build/DD/Build/Intermediates.noindex/RoadSurvey.build/Release-iphoneos/RoadSurvey.build/Objects-normal/arm64/RoadSurvey.abi.json /tmp/RoadSurvey-build/DD/Build/Products/Release-iphoneos/RoadSurvey.swiftmodule/arm64-apple-ios.abi.json
+
+Copy /tmp/RoadSurvey-build/DD/Build/Products/Release-iphoneos/RoadSurvey.swiftmodule/Project/arm64-apple-ios.swiftsourceinfo /tmp/RoadSurvey-build/DD/Build/Intermediates.noindex/RoadSurvey.build/Release-iphoneos/RoadSurvey.build/Objects-normal/arm64/RoadSurvey.swiftsourceinfo (in target 'RoadSurvey' from project 'RoadSurvey')
+    cd /Users/lume/agent/repos/RoadSurvey-iOS
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -strip-unsigned-binaries -strip-deterministic -strip-tool /Applications/Xcode-27.2.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/strip -resolve-src-symlinks -rename /tmp/RoadSurvey-build/DD/Build/Intermediates.noindex/RoadSurvey.build/Release-iphoneos/RoadSurvey.build/Objects-normal/arm64/RoadSurvey.swiftsourceinfo /tmp/RoadSurvey-build/DD/Build/Products/Release-iphoneos/RoadSurvey.swiftmodule/Project/arm64-apple-ios.swiftsourceinfo
+
+Ld /tmp/RoadSurvey-build/DD/Build/Products/Release-iphoneos/RoadSurvey.app/RoadSurvey normal (in target 'RoadSurvey' from project 'RoadSurvey')
+    cd /Users/lume/agent/repos/RoadSurvey-iOS
+    /Applications/Xcode-27.2.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang -Xlinker -reproducible -target arm64-apple-ios16.0 -isysroot /Applications/Xcode-27.2.app/Contents/Developer/Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS27.2.sdk -Os -Xlinker -no_warn_duplicate_libraries -L/tmp/RoadSurvey-build/DD/Build/Intermediates.noindex/EagerLinkingTBDs/Release-iphoneos -L/tmp/RoadSurvey-build/DD/Build/Products/Release-iphoneos -F/tmp/RoadSurvey-build/DD/Build/Intermediates.noindex/EagerLinkingTBDs/Release-iphoneos -F/tmp/RoadSurvey-build/DD/Build/Products/Release-iphoneos -filelist /tmp/RoadSurvey-build/DD/Build/Intermediates.noindex/RoadSurvey.build/Release-iphoneos/RoadSurvey.build/Objects-normal/arm64/RoadSurvey.LinkFileList -Xlinker -rpath -Xlinker /usr/lib/swift -Xlinker -rpath -Xlinker @executable_path/Frameworks -Xlinker -dead_strip -Xlinker -object_path_lto -Xlinker /tmp/RoadSurvey-build/DD/Build/Intermediates.noindex/RoadSurvey.build/Release-iphoneos/RoadSurvey.build/Objects-normal/arm64/RoadSurvey_lto.o -Xlinker -dependency_info -Xlinker /tmp/RoadSurvey-build/DD/Build/Intermediates.noindex/RoadSurvey.build/Release-iphoneos/RoadSurvey.build/Objects-normal/arm64/RoadSurvey_dependency_info.dat -fobjc-link-runtime -L/Applications/Xcode-27.2.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/iphoneos -L/usr/lib/swift -Xlinker -add_ast_path -Xlinker /tmp/RoadSurvey-build/DD/Build/Intermediates.noindex/RoadSurvey.build/Release-iphoneos/RoadSurvey.build/Objects-normal/arm64/RoadSurvey.swiftmodule -o /tmp/RoadSurvey-build/DD/Build/Products/Release-iphoneos/RoadSurvey.app/RoadSurvey
+
+GenerateDSYMFile /tmp/RoadSurvey-build/DD/Build/Products/Release-iphoneos/RoadSurvey.app.dSYM /tmp/RoadSurvey-build/DD/Build/Products/Release-iphoneos/RoadSurvey.app/RoadSurvey (in target 'RoadSurvey' from project 'RoadSurvey')
+    cd /Users/lume/agent/repos/RoadSurvey-iOS
+    export PATH\=/Applications/Xcode-27.2.app/Contents/SharedFrameworks/SwiftBuild.framework/Versions/A/PlugIns/SWBBuildService.bundle/Contents/PlugIns/SWBUniversalPlatformPlugin.bundle/Contents/Frameworks/SWBUniversalPlatform.framework/Resources:/Applications/Xcode-27.2.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin:/Applications/Xcode-27.2.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/local/bin:/Applications/Xcode-27.2.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/libexec:/Applications/Xcode-27.2.app/Contents/Developer/Platforms/iPhoneOS.platform/usr/bin:/Applications/Xcode-27.2.app/Contents/Developer/Platforms/iPhoneOS.platform/usr/local/bin:/Applications/Xcode-27.2.app/Contents/Developer/Platforms/iPhoneOS.platform/Developer/usr/bin:/Applications/Xcode-27.2.app/Contents/Developer/Platforms/iPhoneOS.platform/Developer/usr/local/bin:/Applications/Xcode-27.2.app/Contents/Developer/usr/bin:/Applications/Xcode-27.2.app/Contents/Developer/usr/local/bin:/opt/rlp/python-bin:/opt/homebrew/bin:/opt/homebrew/sbin:/Users/lume/.cargo/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin:/var/run/com.apple.security.cryptexd/codex.system/bootstrap/usr/local/bin:/var/run/com.apple.security.cryptexd/codex.system/bootstrap/usr/bin:/var/run/com.apple.security.cryptexd/codex.system/bootstrap/usr/appleinternal/bin:/pkg/env/global/bin:/Library/Apple/usr/bin:/exec-daemon:/Users/lume/exec-daemon/bin:/Users/lume/exec-daemon/tools:/Users/lume/exec-daemon
+    /Applications/Xcode-27.2.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/dsymutil /tmp/RoadSurvey-build/DD/Build/Products/Release-iphoneos/RoadSurvey.app/RoadSurvey -o /tmp/RoadSurvey-build/DD/Build/Products/Release-iphoneos/RoadSurvey.app.dSYM
+
+ExtractAppIntentsMetadata (in target 'RoadSurvey' from project 'RoadSurvey')
+    cd /Users/lume/agent/repos/RoadSurvey-iOS
+    /Applications/Xcode-27.2.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/appintentsmetadataprocessor --toolchain-dir /Applications/Xcode-27.2.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain --module-name RoadSurvey --sdk-root /Applications/Xcode-27.2.app/Contents/Developer/Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS27.2.sdk --xcode-version 27B52 --platform-family iOS --deployment-target 16.0 --bundle-identifier com.asphaltpakt.roadsurvey --output /tmp/RoadSurvey-build/DD/Build/Products/Release-iphoneos/RoadSurvey.app --target-triple arm64-apple-ios16.0 --binary-file /tmp/RoadSurvey-build/DD/Build/Products/Release-iphoneos/RoadSurvey.app/RoadSurvey --dependency-file /tmp/RoadSurvey-build/DD/Build/Intermediates.noindex/RoadSurvey.build/Release-iphoneos/RoadSurvey.build/Objects-normal/arm64/RoadSurvey_dependency_info.dat --stringsdata-file /tmp/RoadSurvey-build/DD/Build/Intermediates.noindex/RoadSurvey.build/Release-iphoneos/RoadSurvey.build/Objects-normal/arm64/ExtractedAppShortcutsMetadata.stringsdata --source-file-list /tmp/RoadSurvey-build/DD/Build/Intermediates.noindex/RoadSurvey.build/Release-iphoneos/RoadSurvey.build/Objects-normal/arm64/RoadSurvey.SwiftFileList --metadata-file-list /tmp/RoadSurvey-build/DD/Build/Intermediates.noindex/RoadSurvey.build/Release-iphoneos/RoadSurvey.build/RoadSurvey.DependencyMetadataFileList --static-metadata-file-list /tmp/RoadSurvey-build/DD/Build/Intermediates.noindex/RoadSurvey.build/Release-iphoneos/RoadSurvey.build/RoadSurvey.DependencyStaticMetadataFileList --swift-const-vals-list /tmp/RoadSurvey-build/DD/Build/Intermediates.noindex/RoadSurvey.build/Release-iphoneos/RoadSurvey.build/Objects-normal/arm64/RoadSurvey.SwiftConstValuesFileList --compile-time-extraction --deployment-aware-processing --no-app-shortcuts-localization
+2026-12-28 03:26:02.485 appintentsmetadataprocessor[2609:11794] Starting App Intents metadata extraction
+2026-12-28 03:26:02.490 appintentsmetadataprocessor[2609:11794] warning: Metadata extraction skipped, no AppIntents.framework dependency found
+
+CopySwiftLibs /tmp/RoadSurvey-build/DD/Build/Products/Release-iphoneos/RoadSurvey.app (in target 'RoadSurvey' from project 'RoadSurvey')
+    cd /Users/lume/agent/repos/RoadSurvey-iOS
+    builtin-swiftStdLibTool --copy --verbose --scan-executable /tmp/RoadSurvey-build/DD/Build/Products/Release-iphoneos/RoadSurvey.app/RoadSurvey --scan-folder /tmp/RoadSurvey-build/DD/Build/Products/Release-iphoneos/RoadSurvey.app/Frameworks --scan-folder /tmp/RoadSurvey-build/DD/Build/Products/Release-iphoneos/RoadSurvey.app/PlugIns --scan-folder /tmp/RoadSurvey-build/DD/Build/Products/Release-iphoneos/RoadSurvey.app/SystemExtensions --scan-folder /tmp/RoadSurvey-build/DD/Build/Products/Release-iphoneos/RoadSurvey.app/Extensions --platform iphoneos --toolchain /Applications/Xcode-27.2.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain --destination /tmp/RoadSurvey-build/DD/Build/Products/Release-iphoneos/RoadSurvey.app/Frameworks --strip-bitcode --strip-bitcode-tool /Applications/Xcode-27.2.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/bitcode_strip --emit-dependency-info /tmp/RoadSurvey-build/DD/Build/Intermediates.noindex/RoadSurvey.build/Release-iphoneos/RoadSurvey.build/SwiftStdLibToolInputDependencies.dep --filter-for-swift-os --back-deploy-swift-span
+Ignoring --strip-bitcode because --sign was not passed
+
+AppIntentsSSUTraining (in target 'RoadSurvey' from project 'RoadSurvey')
+    cd /Users/lume/agent/repos/RoadSurvey-iOS
+    /Applications/Xcode-27.2.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/appintentsnltrainingprocessor --infoplist-path /tmp/RoadSurvey-build/DD/Build/Products/Release-iphoneos/RoadSurvey.app/Info.plist --temp-dir-path /tmp/RoadSurvey-build/DD/Build/Intermediates.noindex/RoadSurvey.build/Release-iphoneos/RoadSurvey.build/ssu --bundle-id com.asphaltpakt.roadsurvey --product-path /tmp/RoadSurvey-build/DD/Build/Products/Release-iphoneos/RoadSurvey.app --extracted-metadata-path /tmp/RoadSurvey-build/DD/Build/Products/Release-iphoneos/RoadSurvey.app/Metadata.appintents --metadata-file-list /tmp/RoadSurvey-build/DD/Build/Intermediates.noindex/RoadSurvey.build/Release-iphoneos/RoadSurvey.build/RoadSurvey.DependencyMetadataFileList --source-file /tmp/RoadSurvey-build/DD/Build/Products/Release-iphoneos/RoadSurvey.app/Info.plist --archive-ssu-assets
+2026-12-28 03:26:02.508 appintentsnltrainingprocessor[2610:11797] Parsing options for appintentsnltrainingprocessor
+2026-12-28 03:26:02.509 appintentsnltrainingprocessor[2610:11797] Starting AppIntents SSU YAML Generation
+2026-12-28 03:26:02.510 appintentsnltrainingprocessor[2610:11797] No AppShortcuts found - Skipping.
+
+RegisterExecutionPolicyException /tmp/RoadSurvey-build/DD/Build/Products/Release-iphoneos/RoadSurvey.app (in target 'RoadSurvey' from project 'RoadSurvey')
+    cd /Users/lume/agent/repos/RoadSurvey-iOS
+    builtin-RegisterExecutionPolicyException /tmp/RoadSurvey-build/DD/Build/Products/Release-iphoneos/RoadSurvey.app
+
+Validate /tmp/RoadSurvey-build/DD/Build/Products/Release-iphoneos/RoadSurvey.app (in target 'RoadSurvey' from project 'RoadSurvey')
+    cd /Users/lume/agent/repos/RoadSurvey-iOS
+    builtin-validationUtility /tmp/RoadSurvey-build/DD/Build/Products/Release-iphoneos/RoadSurvey.app -shallow-bundle -infoplist-subpath Info.plist
+
+Touch /tmp/RoadSurvey-build/DD/Build/Products/Release-iphoneos/RoadSurvey.app (in target 'RoadSurvey' from project 'RoadSurvey')
+    cd /Users/lume/agent/repos/RoadSurvey-iOS
+    /usr/bin/touch -c /tmp/RoadSurvey-build/DD/Build/Products/Release-iphoneos/RoadSurvey.app
+
+PruneExplicitPrecompiledModules /tmp/RoadSurvey-build/DD/Build/Intermediates.noindex/SwiftExplicitPrecompiledModules
+
+PruneExplicitPrecompiledModules /tmp/RoadSurvey-build/DD/SDKExplicitPrecompiledModules
+
+PruneExplicitPrecompiledModules /tmp/RoadSurvey-build/DD/Build/Intermediates.noindex/ExplicitPrecompiledModules
+
+** BUILD SUCCEEDED **
+
+Archive:  /tmp/RoadSurvey-build/RoadSurvey-unsigned.ipa
+    testing: Payload/                 OK
+    testing: Payload/RoadSurvey.app/   OK
+    testing: Payload/RoadSurvey.app/RoadSurvey   OK
+    testing: Payload/RoadSurvey.app/Info.plist   OK
+    testing: Payload/RoadSurvey.app/PkgInfo   OK
+No errors detected in compressed data of /tmp/RoadSurvey-build/RoadSurvey-unsigned.ipa.
+f4ec73bb2b0dce3a2e29f5a6a1938d27fc95bca5e7d47d6803b7795cce683a1b  /tmp/RoadSurvey-build/RoadSurvey-unsigned.ipa
+=== END 2026-12-28T11:26:03Z ===
+EXIT_CODE=0
