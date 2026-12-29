@@ -119,10 +119,12 @@ final class RoadRecorder: NSObject, ObservableObject, CLLocationManagerDelegate 
         do {
             let session = try SessionWriter(mode: chosen)
             writer = session
+            let priorOBDDiagnostic = obd.diagnosticSummary
             let obdStatus = obd.beginSurvey()
+            let obdNote = obdStatus != "stationary_passed_polling" && obdStatus != "not_requested" ? (priorOBDDiagnostic.map { obdStatus + ";diag=" + $0 } ?? obdStatus) : obdStatus
             try session.append(kind: "obd_status", epoch: Date().timeIntervalSince1970,
                 uptime: ProcessInfo.processInfo.systemUptime,
-                values: ["note": obdStatus, "obd_quality": obdStatus == "stationary_passed_polling" ? "starting_verified_mode01" : (obdStatus == "not_requested" ? "not_requested" : "obd_unavailable")])
+                values: ["note": obdNote, "obd_quality": obdStatus == "stationary_passed_polling" ? "starting_verified_mode01" : (obdStatus == "not_requested" ? "not_requested" : "obd_unavailable")])
             nMotion = 0; nGPS = 0; nCandidate = 0
             motionCount = 0; gpsCount = 0; candidateCount = 0
             duration = 0; fileBytes = session.bytes

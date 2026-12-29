@@ -75,6 +75,9 @@ private struct OBDDiscoveryView: View {
         VStack(alignment: .leading, spacing: 8) {
             Text("OBD/Bluetooth · optional").font(.headline)
             Text(obd.status).font(.footnote).foregroundStyle(.secondary)
+            if let diagnosis = obd.diagnosticSummary {
+                Text("Diagnose (ohne Nutzdaten): " + diagnosis).font(.caption2).foregroundStyle(.secondary).textSelection(.enabled)
+            }
             HStack {
                 Button("vLinker FD+ suchen") { obd.scan() }.buttonStyle(.bordered)
                     .disabled(obd.busy)
@@ -84,8 +87,12 @@ private struct OBDDiscoveryView: View {
                 Button("Verbinden: " + device.name) { obd.select(device.id) }
                     .buttonStyle(.bordered)
             }
-            if obd.profileReady && !obd.stationaryPassed {
-                Button("OBD-Leseprüfung im Stand starten") { obd.stationaryTest() }
+            if obd.profileReady && !obd.adapterReady {
+                Button("Prius-Profil 11 Bit / 500 kbit im Stand vorbereiten") { obd.checkAdapter() }
+                    .buttonStyle(.borderedProminent).disabled(obd.busy)
+            }
+            if obd.adapterReady && !obd.stationaryPassed {
+                Button("ECU im Stand verbinden / Leseprüfung") { obd.stationaryTest() }
                     .buttonStyle(.borderedProminent).disabled(obd.busy)
             }
             if let speed = obd.latestSpeed {

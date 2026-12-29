@@ -45,4 +45,19 @@ final class OBDMode01XCTest: XCTestCase {
         XCTAssertNil(planner.tick(monotonic: 3.5, epoch: 102.5))
         XCTAssertFalse(planner.active)
     }
+    func testDocumentedHeaderOnSingleFramesAndSanitizedFailure() {
+        var p = ELMReplyParser()
+        XCTAssertEqual(p.push(Array("0100\rSEARCHING...\r7E8 06 41 00 BE 3F B8 13 00\r>".utf8), expected: .supported), .payload([0x41,0,0xBE,0x3F,0xB8,0x13]))
+        XCTAssertEqual(p.source, .can11(0x7E8))
+        XCTAssertEqual(p.push(Array("7E803410D00\r>".utf8), expected: .speed), .payload([0x41,0x0D,0]))
+        XCTAssertEqual(p.push(Array("7E8 8 03 41 0D 00 00 00 00 00\r>".utf8), expected: .speed), .payload([0x41,0x0D,0]))
+        XCTAssertEqual(p.push(Array("7E8 03 41 0D 00\r7E9 03 41 0D 00\r>".utf8), expected: .speed), .failed(.conflictingResponses))
+        XCTAssertEqual(p.push(Array("7E8 04 41 0D 00\r>".utf8), expected: .speed), .failed(.malformed))
+        XCTAssertEqual(p.lastDiagnostic?.shape, .canLengthMismatch)
+        XCTAssertEqual(p.push(Array("7E8 03 41 0D 00 01 00 00 00\r>".utf8), expected: .speed), .failed(.malformed))
+        XCTAssertEqual(p.lastDiagnostic?.shape, .canPadding)
+        XCTAssertEqual(p.push(Array("PRIVATEPAYLOAD\r>".utf8), expected: .speed), .failed(.malformed))
+        XCTAssertEqual(p.lastDiagnostic?.summary.contains("PRIVATEPAYLOAD"), false)
+    }
+
 }
