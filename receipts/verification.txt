@@ -1,0 +1,83 @@
+===== source commit =====
+adfb542285bea2a1d5b4e8821cf19ae5aee5d686
+===== tree =====
+2c7684a42b342ee527c9016425663a1dd9de6f71
+===== parent =====
+c68c5805d3a2b71dcb031a4d39465662f11a9b25
+===== origin/review/roadsurvey-1.7-ecm-multi18 =====
+adfb542285bea2a1d5b4e8821cf19ae5aee5d686
+===== uname -a =====
+Darwin Grok-Build.local 25.6.0 Darwin Kernel Version 25.6.0: Fri Jul 31 19:16:43 PDT 2026; root:xnu-12377.161.14~5/RELEASE_ARM64_VMAPPLE arm64
+===== uname -m =====
+arm64
+===== xcodebuild -version =====
+Xcode 27.2
+Build version 27B52
+===== xcrun --sdk iphoneos --show-sdk-path =====
+/Applications/Xcode-27.2.app/Contents/Developer/Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS27.2.sdk
+===== xcrun --sdk iphoneos --show-sdk-version =====
+27.2
+===== exact test line =====
+243 Swift math/CSV/OBD/ZIP/catalog/ECU phase/ECM selection assertions passed
+===== ZIP verification line =====
+ZIP native extraction, entries, DEFLATE, SHA256 and CRC32 verified
+===== BUILD SUCCEEDED =====
+** BUILD SUCCEEDED **
+===== EXIT_CODE =====
+EXIT_CODE=0
+===== IPA path/size =====
+-rw-r--r--  1 lume  wheel  316777 Dec 29 07:43 /tmp/RoadSurvey-v1.7.0-runner/RoadSurvey-build/RoadSurvey-unsigned.ipa
+-rw-r--r--  1 lume  wheel     137 Dec 29 07:43 /tmp/RoadSurvey-v1.7.0-runner/RoadSurvey-build/RoadSurvey-unsigned.ipa.sha256
+size=316777 bytes
+===== unzip -t =====
+Archive:  /tmp/RoadSurvey-v1.7.0-runner/RoadSurvey-build/RoadSurvey-unsigned.ipa
+    testing: Payload/                 OK
+    testing: Payload/RoadSurvey.app/   OK
+    testing: Payload/RoadSurvey.app/RoadSurvey   OK
+    testing: Payload/RoadSurvey.app/Info.plist   OK
+    testing: Payload/RoadSurvey.app/PkgInfo   OK
+No errors detected in compressed data of /tmp/RoadSurvey-v1.7.0-runner/RoadSurvey-build/RoadSurvey-unsigned.ipa.
+===== unzip -l =====
+Archive:  /tmp/RoadSurvey-v1.7.0-runner/RoadSurvey-build/RoadSurvey-unsigned.ipa
+  Length      Date    Time    Name
+---------  ---------- -----   ----
+        0  12-29-2026 07:43   Payload/
+        0  12-29-2026 07:43   Payload/RoadSurvey.app/
+  1249784  12-29-2026 07:43   Payload/RoadSurvey.app/RoadSurvey
+     2471  12-29-2026 07:43   Payload/RoadSurvey.app/Info.plist
+        8  12-29-2026 07:43   Payload/RoadSurvey.app/PkgInfo
+---------                     -------
+  1252263                     5 files
+===== shasum -a 256 =====
+11fc3bdf4de61b5951603eb0542d0676aba204f8931edb45cf3a0b5f3d16e0bc  /tmp/RoadSurvey-v1.7.0-runner/RoadSurvey-build/RoadSurvey-unsigned.ipa
+===== CFBundleIdentifier =====
+com.asphaltpakt.roadsurvey
+===== MinimumOSVersion =====
+16.0
+===== CFBundleShortVersionString =====
+1.7.0
+===== CFBundleVersion =====
+8
+===== UIBackgroundModes =====
+Array {
+    location
+    bluetooth-central
+}
+===== NSBluetoothAlwaysUsageDescription =====
+Optional: Suche nach deinem ausgewählten OBD-Bluetooth-Adapter im Stand. Nach erfolgreicher Standprüfung können während einer bewusst gestarteten Messfahrt unterstützte OBD-II-Geschwindigkeit und Drehzahl gelesen werden. Keine Fahrzeugsteuerung, kein Upload.
+===== NSLocationWhenInUseUsageDescription =====
+Für die freiwillige Messfahrt werden deine GPS-Position, Richtung und Geschwindigkeit lokal gespeichert, um Unebenheiten Straßenabschnitten zuzuordnen. Eine gestartete Fahrt verwendet Standortdaten auch bei gesperrtem Display, solange iOS die Aufzeichnung zulässt. Kein Upload.
+===== NSLocationAlwaysUsageDescription =====
+Print: Entry, ":NSLocationAlwaysUsageDescription", Does Not Exist
+===== NSLocationAlwaysAndWhenInUseUsageDescription =====
+Print: Entry, ":NSLocationAlwaysAndWhenInUseUsageDescription", Does Not Exist
+===== lipo -archs =====
+arm64
+===== file =====
+/tmp/RoadSurvey-v1.7.0-runner/RoadSurvey-build/DD/Build/Products/Release-iphoneos/RoadSurvey.app/RoadSurvey: Mach-O 64-bit executable arm64
+===== codesign -dv =====
+/tmp/RoadSurvey-v1.7.0-runner/RoadSurvey-build/DD/Build/Products/Release-iphoneos/RoadSurvey.app: code object is not signed at all
+===== Signing credentials used =====
+none (CODE_SIGNING_ALLOWED=NO)
+===== no device/ECU claim =====
+Synthetic native tests only. No actual device or ECU test claimed.
