@@ -59,7 +59,7 @@ final class RoadRecorder: NSObject, ObservableObject, CLLocationManagerDelegate 
         do {
             try session.append(kind: "obd_status", epoch: Date().timeIntervalSince1970,
                 uptime: ProcessInfo.processInfo.systemUptime,
-                values: ["note": code, "obd_quality": "obd_unavailable"])
+                values: ["note": code, "obd_quality": code == "stationary_passed_polling" ? "starting_verified_mode01" : "obd_unavailable"])
             try session.flush()
         } catch { writingFailed(error) }
     }
@@ -130,10 +130,10 @@ final class RoadRecorder: NSObject, ObservableObject, CLLocationManagerDelegate 
             writer = session
             let priorOBDDiagnostic = obd.diagnosticSummary
             let obdStatus = obd.beginSurvey()
-            let obdNote = obdStatus != "stationary_passed_polling" && obdStatus != "not_requested" ? (priorOBDDiagnostic.map { obdStatus + ";diag=" + $0 } ?? obdStatus) : obdStatus
+            let obdNote = obdStatus != "stationary_passed_polling" && obdStatus != "parked_hold_draining" && obdStatus != "not_requested" ? (priorOBDDiagnostic.map { obdStatus + ";diag=" + $0 } ?? obdStatus) : obdStatus
             try session.append(kind: "obd_status", epoch: Date().timeIntervalSince1970,
                 uptime: ProcessInfo.processInfo.systemUptime,
-                values: ["note": obdNote, "obd_quality": obdStatus == "stationary_passed_polling" ? "starting_verified_mode01" : (obdStatus == "not_requested" ? "not_requested" : "obd_unavailable")])
+                values: ["note": obdNote, "obd_quality": obdStatus == "stationary_passed_polling" ? "starting_verified_mode01" : (obdStatus == "parked_hold_draining" ? "verified_hold_draining" : (obdStatus == "not_requested" ? "not_requested" : "obd_unavailable"))])
             nMotion = 0; nGPS = 0; nCandidate = 0
             motionCount = 0; gpsCount = 0; candidateCount = 0
             duration = 0; fileBytes = session.bytes

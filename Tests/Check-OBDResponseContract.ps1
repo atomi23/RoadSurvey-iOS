@@ -8,7 +8,7 @@ $ui=Get-Content -Raw -LiteralPath "$r\Sources\RoadSurveyApp.swift"
 $rec=Get-Content -Raw -LiteralPath "$r\Sources\RoadRecorder.swift"
 $t=Get-Content -Raw -LiteralPath "$r\Tests\main.swift"
 $plist=Get-Content -Raw -LiteralPath "$r\Info.plist"
-Check ($plist.Contains('<string>1.7.0</string>') -and $plist.Contains('<key>CFBundleVersion</key><string>8</string>')) 'v1.7 build8'
+Check ($plist.Contains('<string>1.8.0</string>') -and $plist.Contains('<key>CFBundleVersion</key><string>9</string>')) 'v1.8 build9'
 Check ($m.Contains('(0x7E8...0x7EF).contains(id)') -and $m.Contains('(1...7).contains(length)') -and $m.Contains('dlc == nil || dlc == frame.count') -and $m.Contains('fill.allSatisfy { $0 == 0 }')) 'Only documented standard CAN11 single frame with exact PCI/DLC/zero padding'
 Check ($m.Contains('payload.count == expected.dataBytes + 2') -and $m.Contains('payload[0] == 0x41') -and $m.Contains('payload[1] == expected.rawValue')) 'Only exact requested Mode01 payload'
 Check ($m.Contains('acceptedSource != replySource') -and $b.Contains('prior != source') -and $b.Contains('response_source_changed')) 'Mixed/moving responders held'

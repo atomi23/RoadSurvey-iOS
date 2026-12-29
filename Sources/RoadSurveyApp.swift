@@ -75,6 +75,18 @@ private struct OBDDiscoveryView: View {
         VStack(alignment: .leading, spacing: 8) {
             Text("OBD/Bluetooth · optional").font(.headline)
             Text(obd.status).font(.footnote).foregroundStyle(.secondary)
+            TimelineView(.periodic(from: .now, by: 1)) { _ in
+                Text(obd.livenessText()).font(.caption).foregroundStyle(.secondary)
+            }
+            if obd.canStartParkedHold {
+                Button("OBD im Stand 2 Min. aktiv halten") { obd.startParkedHold() }
+                    .buttonStyle(.bordered)
+                Text("Nur im Vordergrund und bei bestätigtem Stillstand. Liest alle 5 s ausschließlich Geschwindigkeit. Ohne Halten endet die Leseprüfung nach 60 s.")
+                    .font(.caption).foregroundStyle(.secondary)
+            } else if obd.parkedHold.active {
+                Text("Stand-Halten: bei Aufnahmebeginn wechselt die App nach bestätigter Antwort zur normalen Messung.")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
             if obd.ecuTrace.phase != .idle || obd.ecuTrace.failure != nil {
                 Text("ECU-Phase (ohne Nutzdaten): " + obd.ecuTrace.summary)
                     .font(.caption2).foregroundStyle(.secondary).textSelection(.enabled)

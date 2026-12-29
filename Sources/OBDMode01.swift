@@ -73,20 +73,29 @@ struct OBDReadPlanner {
     var pendingPID: OBDPID? { pending?.pid }
     private var lastRequest = -Double.infinity
     private var capabilityRead = false
+    private var spacing = OBDReadPlanner.minimumSpacing
     private var index = 0
 
     mutating func start(verifiedTransport: Bool, userSessionActive: Bool) {
         stop()
         active = verifiedTransport && userSessionActive
     }
-    mutating func stop() { active = false; allowed = []; pending = nil; lastRequest = -.infinity; capabilityRead = false; index = 0 }
+    // Only the already verified speed PID; no capability query, no extra
+    // adapter settings and slower traffic during explicit parked hold.
+    mutating func startParkedHold(verifiedTransport: Bool, verifiedSpeed: Bool) {
+        stop()
+        guard verifiedTransport, verifiedSpeed else { return }
+        active = true; allowed = [.speed]; capabilityRead = true
+        spacing = OBDParkedHold.spacing
+    }
+    mutating func stop() { active = false; allowed = []; pending = nil; lastRequest = -.infinity; capabilityRead = false; index = 0; spacing = Self.minimumSpacing }
     mutating func tick(monotonic: Double, epoch: Double) -> OBDPID? {
         guard active, monotonic.isFinite, epoch.isFinite else { return nil }
         if let request = pending {
             if monotonic - request.monotonic >= (request.pid == .supported ? Self.capabilityTimeout : Self.timeout) { stop() }
             return nil
         }
-        guard monotonic - lastRequest >= Self.minimumSpacing else { return nil }
+        guard monotonic - lastRequest >= spacing else { return nil }
         let pid: OBDPID
         if !capabilityRead { pid = .supported }
         else {
@@ -504,7 +513,7 @@ struct ELMAdapterProbe {
 // A subsequent scan may change phase, but only an explicit ECU attempt clears
 // the previous failure. No raw bytes, device identifiers or ECU values.
 struct ECUProbeTrace {
-    enum Phase: String { case idle, adapterCheck, adapterReady, capability, protocolRecheck, stationaryReadings, verified, survey }
+    enum Phase: String { case idle, adapterCheck, adapterReady, capability, protocolRecheck, stationaryReadings, verified, parkedHold, survey }
     enum LinkEnd: String { case none, applicationDisconnect, transportDisconnect, noConnection }
     private(set) var phase: Phase = .idle
     private(set) var failure: String?
@@ -521,7 +530,7 @@ struct ECUProbeTrace {
             "response_timeout_or_unsupported", "pid_not_allowed", "delivery_gate_busy", "notify_failed",
             "unexpected_response", "malformed", "adapterError", "negativeResponse", "empty",
             "conflictingResponses", "response_source_unknown", "ecu_source_mismatch", "response_source_changed",
-            "response_rejected", "delivery_rejected", "unsupported_pids", "invalid_value", "vehicle_not_stationary",
+            "response_rejected", "delivery_rejected", "unsupported_pids", "invalid_value", "vehicle_not_stationary", "parked_hold_expired", "parked_hold_not_stationary",
             "bluetooth_unavailable", "connection_failed", "disconnected", "profile_changed", "discovery_failed",
             "profile_unverified", "connection_timeout", "scan_timeout"]
         guard code != "scan_requested", code != "not_requested", code != "adapter_ready", code != "ecu_verified" else { return }
@@ -552,5 +561,44 @@ struct ELMTrailingWhitespaceGate {
               fragments < 4, !fragment.isEmpty, fragment.count <= 64 - bytes,
               fragment.allSatisfy({ [UInt8(9),10,13,32].contains($0) }) else { return false }
         fragments += 1; bytes += fragment.count; return true
+    }
+}
+
+struct OBDParkedHold {
+    static let duration = 120.0
+    static let spacing = 5.0
+    static let maxRequests = 24
+    static let freshness = 8.0
+    private var startedAt: Double?
+    private(set) var requests = 0
+    private var lastRequestAt: Double?
+    private(set) var surveyRequested = false
+    var active: Bool { startedAt != nil }
+
+    mutating func begin(verifiedECM: Bool, parked: Bool, now: Double) -> Bool {
+        guard verifiedECM, parked, !active, now.isFinite else { return false }
+        startedAt = now; requests = 0; lastRequestAt = nil; surveyRequested = false; return true
+    }
+    func expired(now: Double) -> Bool {
+        guard let start = startedAt else { return false }
+        return !now.isFinite || now < start || now - start >= Self.duration
+    }
+    func mayIssueRequest(now: Double) -> Bool {
+        guard let start = startedAt, !surveyRequested, !expired(now: now), requests < Self.maxRequests else { return false }
+        if let prior = lastRequestAt { return now - prior >= Self.spacing }
+        return now - start >= OBDReadPlanner.minimumSpacing
+    }
+    mutating func registerRequest(now: Double) -> Bool {
+        guard mayIssueRequest(now: now) else { return false }
+        requests += 1; lastRequestAt = now; return true
+    }
+    mutating func requestSurvey() { if active { surveyRequested = true } }
+    func readyForSurvey(pendingPID: Bool, pendingACK: Bool) -> Bool {
+        active && surveyRequested && !pendingPID && !pendingACK
+    }
+    mutating func stop() { startedAt = nil; requests = 0; lastRequestAt = nil; surveyRequested = false }
+    static func sampleAge(now: Double, last: Double?) -> Double? {
+        guard let last = last, now.isFinite, last.isFinite, now >= last else { return nil }
+        return now - last
     }
 }

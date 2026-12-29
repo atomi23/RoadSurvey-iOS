@@ -90,3 +90,10 @@ User independently confirmed 11-bit CAN 500 kbaud and ECU 7E8 on Prius. Explicit
 - Capability, speed and RPM remain the same existing read-only requests, and consistent source is required throughout. No adapter format/configuration write or vehicle control.
 - The actual two-line source-conflict diagnostic does not establish whether the replies contained headers; if not, explicit Prius mode correctly refuses. Physical test only parked.
 - Failure diagnostics distinguish headered multi-responder, headerless conflict, mixed framing, missing required header or primary, and source continuity; optional counts reflect already validated addressed responders without identities or values.
+
+## 1.8.0 build 9 - parked OBD hold and liveness
+- A verified parked check otherwise remains connected without polling, with existing 60-second expiration.
+- Optional explicit foreground hold after a confirmed zero-speed primary ECM connection reads only already-supported speed PID 010D at most once per 5 seconds for at most 120 seconds and 24 requests.
+- Movement, ambiguity, timeout, lost Bluetooth or background end the hold and disconnect safely. No automatic reconnect or idle background activity. Headerless unknown-source sessions do not offer hold.
+- Shows actual Bluetooth state and monotonic last acknowledged sample age; older than eight seconds marked stale. Does not imply active samples while idle.
+- Starting a recording during hold drains any outstanding valid response and write ACK before normal capability-first recording; held samples are never written to CSV. Existing GPS/motion/background/export features retained.

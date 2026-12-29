@@ -30,6 +30,53 @@ final class OBDDiscovery: NSObject, ObservableObject, CBCentralManagerDelegate, 
     @Published private(set) var latestSpeed: Double?
     @Published private(set) var diagnosticSummary: String?
     @Published private(set) var ecuTrace = ECUProbeTrace()
+    @Published private(set) var parkedHold = OBDParkedHold()
+    @Published private(set) var lastReadingUptime: Double?
+    private var confirmedSpeed = false
+
+    var canStartParkedHold: Bool {
+        stationaryPassed && !surveyActive && !probing && !busy && !parkedHold.active &&
+        profileReady && adapterReady && ecuProtocolVerified && confirmedSpeed &&
+        responseSource == .can11(0x7E8) && selected?.state == .connected &&
+        receiveCharacteristic?.isNotifying == true && sendCharacteristic != nil
+    }
+    func livenessText() -> String {
+        let connected = selected?.state == .connected
+        let now = ProcessInfo.processInfo.systemUptime
+        let label = !connected ? "Bluetooth nicht verbunden" :
+            (surveyActive ? (parkedHold.active ? "Bluetooth verbunden · Aufnahme wartet" : "Bluetooth verbunden · Aufnahme") :
+             (parkedHold.active ? "Bluetooth verbunden · Stand-Halten" :
+              (stationaryPassed ? "Bluetooth verbunden · nur Leseprüfung" : "Bluetooth verbunden")))
+        guard let age = OBDParkedHold.sampleAge(now: now, last: lastReadingUptime) else {
+            return label + " · noch kein bestätigter Messwert"
+        }
+        let seconds = Int(min(age, Double(Int32.max)))
+        return label + " · letzter gültiger Messwert vor " + String(seconds) + " s"
+            + (age >= OBDParkedHold.freshness ? " (nicht aktuell)" : "")
+    }
+
+    // One explicit parked hold, no auto-connect or idle background activity.
+    func startParkedHold() {
+        guard canStartParkedHold,
+              parkedHold.begin(verifiedECM: true, parked: true, now: ProcessInfo.processInfo.systemUptime) else { return }
+        timer?.cancel(); timer = nil
+        parser.reset(); deliveryGate.stop()
+        planner.startParkedHold(verifiedTransport: true, verifiedSpeed: confirmedSpeed)
+        status = "OBD Stand-Halten aktiv: nur Geschwindigkeit, höchstens 2 Minuten."
+        statusCode = "parked_hold"
+        ecuTrace.mark(.parkedHold)
+        resumePolling()
+    }
+    private func transitionHoldToSurvey() {
+        guard surveyActive, parkedHold.readyForSurvey(pendingPID: planner.pendingPID != nil,
+                                                      pendingACK: deliveryGate.isActive) else { return }
+        parkedHold.stop()
+        status = "OBD aktiv: unterstützte PIDs neu prüfen."
+        statusCode = "stationary_passed_polling"
+        ecuTrace.mark(.survey)
+        onStatus?(statusCode)
+        startPolling()
+    }
     @Published private var targetSelection = OBDTargetSelection()
     var readTarget: ELMResponsePolicy { targetSelection.selected }
     private var activeReadTarget: ELMResponsePolicy? { targetSelection.active }
@@ -66,6 +113,7 @@ final class OBDDiscovery: NSObject, ObservableObject, CBCentralManagerDelegate, 
         diagnosticSummary = nil
         cancel(status: "Suche nach vLinker FD+ …", code: "scan_requested")
         services = []; latestSpeed = nil; latestRPM = nil; sampleCount = 0
+        lastReadingUptime = nil
         busy = true; scanRequested = true
         if central == nil { central = CBCentralManager(delegate: self, queue: .main) }
         else if let central = central { centralManagerDidUpdateState(central) }
@@ -183,8 +231,18 @@ final class OBDDiscovery: NSObject, ObservableObject, CBCentralManagerDelegate, 
             sampleCount = 0; latestSpeed = nil; latestRPM = nil
             status = "OBD aktiv: unterstützte PIDs neu prüfen."
             statusCode = "stationary_passed_polling"
-            ecuTrace.mark(.survey)
-            startPolling()
+            if parkedHold.active {
+                // A hold request may have been sent already. Do not clear the
+                // gate or send capability until both its response and BLE ACK
+                // arrive. Its sample will never enter the recording CSV.
+                parkedHold.requestSurvey()
+                status = "OBD-Aufnahme wartet auf Ende der Stand-Abfrage."
+                statusCode = "parked_hold_draining"
+                transitionHoldToSurvey()
+            } else {
+                ecuTrace.mark(.survey)
+                startPolling()
+            }
             return statusCode
         }
         cancel(status: code == "not_requested" ? "OBD aus (optional)" : "Keine OBD-Messung: Leseprüfung nicht bestätigt.",
@@ -237,6 +295,7 @@ final class OBDDiscovery: NSObject, ObservableObject, CBCentralManagerDelegate, 
         generation = UUID(); timer?.cancel(); timer = nil
         pollTimer?.invalidate(); pollTimer = nil
         planner.stop(); parser.reset(); deliveryGate.stop(); responseSource = nil
+        parkedHold.stop(); confirmedSpeed = false
         scanRequested = false; probing = false; needed = []
         central?.stopScan()
         if let selected = selected {
@@ -269,7 +328,7 @@ final class OBDDiscovery: NSObject, ObservableObject, CBCentralManagerDelegate, 
         RunLoop.main.add(t, forMode: .common)
     }
     private func poll() {
-        guard probing || surveyActive, planner.active, profileReady,
+        guard probing || surveyActive || parkedHold.active, planner.active, profileReady,
               let selected = selected, selected.state == .connected,
               let tx = sendCharacteristic, tx.uuid == Self.sendUUID,
               tx.service?.uuid == Self.serviceUUID, tx.properties.contains(.write),
@@ -278,17 +337,33 @@ final class OBDDiscovery: NSObject, ObservableObject, CBCentralManagerDelegate, 
             return
         }
         let now = ProcessInfo.processInfo.systemUptime
+        if parkedHold.expired(now: now) {
+            cancel(status: "Stand-Halten nach 2 Minuten beendet. Im Stand erneut verbinden.", code: "parked_hold_expired")
+            return
+        }
+        if parkedHold.readyForSurvey(pendingPID: planner.pendingPID != nil, pendingACK: deliveryGate.isActive) {
+            transitionHoldToSurvey(); return
+        }
         if deliveryGate.ackExpired(now: now) {
             diagnosticSummary = parser.lastDiagnostic?.summary ?? parser.pendingDiagnostic.summary
             cancel(status: "OBD-Schreibbestätigung fehlt.", code: "write_timeout", includeDiagnostic: true); return
         }
         if deliveryGate.awaitingACK { return }
+        // Never start a hold request sooner than the settled prior prompt.
+        // Existing pending requests still pass through timeout checking.
+        if parkedHold.active, planner.pendingPID == nil,
+           !parkedHold.mayIssueRequest(now: now) { return }
         let pid = planner.tick(monotonic: now, epoch: Date().timeIntervalSince1970)
         if !planner.active {
             diagnosticSummary = parser.pendingDiagnostic.summary
             cancel(status: "Keine gültige OBD-Antwort / unterstützte PIDs.", code: "response_timeout_or_unsupported", includeDiagnostic: true); return
         }
         guard let pid = pid else { return }
+        if parkedHold.active {
+            guard pid == .speed, parkedHold.registerRequest(now: now) else {
+                cancel(status: "Stand-Halten begrenzt beendet.", code: "parked_hold_expired"); return
+            }
+        }
         guard pid == .supported || pid == .speed || pid == .rpm else {
             cancel(status: "OBD-Abfrage nicht freigegeben.", code: "pid_not_allowed"); return
         }
@@ -388,7 +463,7 @@ final class OBDDiscovery: NSObject, ObservableObject, CBCentralManagerDelegate, 
         }
     }
     func peripheral(_ peripheral: CBPeripheral, didUpdateNotificationStateFor characteristic: CBCharacteristic, error: Error?) {
-        guard peripheral === selected, characteristic === receiveCharacteristic, probing || surveyActive || adapterChecking else { return }
+        guard peripheral === selected, characteristic === receiveCharacteristic, probing || surveyActive || adapterChecking || parkedHold.active else { return }
         guard error == nil, characteristic.isNotifying else {
             cancel(status: "OBD-Empfang nicht verfügbar.", code: "notify_failed"); return
         }
@@ -396,7 +471,7 @@ final class OBDDiscovery: NSObject, ObservableObject, CBCentralManagerDelegate, 
         else if probing && pollTimer == nil { startPolling() }
     }
     func peripheral(_ peripheral: CBPeripheral, didWriteValueFor characteristic: CBCharacteristic, error: Error?) {
-        guard peripheral === selected, characteristic === sendCharacteristic, probing || surveyActive || adapterChecking else { return }
+        guard peripheral === selected, characteristic === sendCharacteristic, probing || surveyActive || adapterChecking || parkedHold.active else { return }
         if adapterChecking { handleAdapter(adapterProbe.ack(success: error == nil, now: ProcessInfo.processInfo.systemUptime)); return }
         let result = deliveryGate.ack(generation: generation, success: error == nil,
                                       now: ProcessInfo.processInfo.systemUptime)
@@ -404,6 +479,7 @@ final class OBDDiscovery: NSObject, ObservableObject, CBCentralManagerDelegate, 
     }
     private func finishStationary() {
         guard probing, ecuProtocolVerified, needed.isEmpty, !deliveryGate.isActive else { return }
+        confirmedSpeed = planner.allowed.contains(.speed) && latestSpeed == 0
         planner.stop(); parser.reset(); pollTimer?.invalidate(); pollTimer = nil
         probing = false; busy = false; stationaryPassed = true
         status = responseSource == .can11(0x7E8) ? "ECU 7E8 verbunden. Aufnahme im Stand starten." : "Mode01 verbunden; ECU-ID ohne Header nicht verifiziert. Aufnahme im Stand starten."
@@ -414,7 +490,7 @@ final class OBDDiscovery: NSObject, ObservableObject, CBCentralManagerDelegate, 
     func peripheral(_ peripheral: CBPeripheral, didUpdateValueFor characteristic: CBCharacteristic, error: Error?) {
         let receivedUptime = ProcessInfo.processInfo.systemUptime
         let receivedEpoch = Date().timeIntervalSince1970
-        guard peripheral === selected, characteristic === receiveCharacteristic, probing || surveyActive || adapterChecking else { return }
+        guard peripheral === selected, characteristic === receiveCharacteristic, probing || surveyActive || adapterChecking || parkedHold.active else { return }
         if error == nil, let value = characteristic.value, planner.pendingPID == nil,
            (!adapterChecking || !adapterSent),
            trailingWhitespace.consume(Array(value), now: receivedUptime) { return }
@@ -467,7 +543,19 @@ final class OBDDiscovery: NSObject, ObservableObject, CBCentralManagerDelegate, 
     // Sole publication path: gate has already received the valid prompt AND
     // a successful, timely BLE write acknowledgement for this request.
     private func commitReading(_ reading: OBDReading) {
-        guard probing || surveyActive else { return }
+        guard probing || surveyActive || parkedHold.active else { return }
+        if parkedHold.active {
+            // Held only in the foreground on the previously verified 7E8.
+            // No held sample is published to the trip writer.
+            guard reading.pid == .speed, reading.value == 0, responseSource == .can11(0x7E8) else {
+                cancel(status: "Stand-Halten beendet: Fahrzeugstillstand oder ECU nicht bestätigt.", code: "parked_hold_not_stationary")
+                return
+            }
+            latestSpeed = reading.value
+            lastReadingUptime = reading.receivedUptime
+            if parkedHold.surveyRequested { transitionHoldToSurvey() }
+            return
+        }
         if reading.pid == .supported {
                 guard planner.allowed.contains(.speed) else {
                     cancel(status: "Geschwindigkeit/Drehzahl nicht bestätigt.", code: "unsupported_pids"); return
@@ -494,6 +582,7 @@ final class OBDDiscovery: NSObject, ObservableObject, CBCentralManagerDelegate, 
                 }
                 if reading.pid == .speed { latestSpeed = decoded }
                 if reading.pid == .rpm { latestRPM = decoded }
+                lastReadingUptime = reading.receivedUptime
                 sampleCount += 1
                 if probing { needed.remove(reading.pid) }
             }
