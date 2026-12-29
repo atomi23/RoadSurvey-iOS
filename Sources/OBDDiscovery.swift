@@ -29,6 +29,16 @@ final class OBDDiscovery: NSObject, ObservableObject, CBCentralManagerDelegate, 
     @Published private(set) var latestRPM: Double?
     @Published private(set) var latestSpeed: Double?
     @Published private(set) var diagnosticSummary: String?
+    @Published private(set) var ecuTrace = ECUProbeTrace()
+    @Published private var targetSelection = OBDTargetSelection()
+    var readTarget: ELMResponsePolicy { targetSelection.selected }
+    private var activeReadTarget: ELMResponsePolicy? { targetSelection.active }
+
+    func setReadTarget(_ target: ELMResponsePolicy) {
+        guard !surveyActive, !busy, !probing, !stationaryPassed else { return }
+        targetSelection.choose(target, parked: true)
+    }
+    private var trailingWhitespace = ELMTrailingWhitespaceGate()
     var onReading: ((OBDReading) -> Void)?
     var onStatus: ((String) -> Void)?
 
@@ -82,6 +92,7 @@ final class OBDDiscovery: NSObject, ObservableObject, CBCentralManagerDelegate, 
               let selected = selected, selected.state == .connected,
               let rx = receiveCharacteristic, sendCharacteristic != nil else { return }
         busy = true; adapterChecking = true; adapterSent = false; adapterProbe.stop()
+        ecuTrace.mark(.adapterCheck)
         status = "Bluetooth verbunden - Adapterprotokoll lesen."
         statusCode = "adapter_checking"; diagnosticSummary = nil
         if rx.isNotifying { sendAdapterQuery() }
@@ -104,6 +115,7 @@ final class OBDDiscovery: NSObject, ObservableObject, CBCentralManagerDelegate, 
             cancel(status: "Adapterantwort nicht eindeutig. Keine ECU-Abfrage.", code: "adapter_unverified", includeDiagnostic: true)
         case .ready(let kind):
             timer?.cancel(); adapterChecking = false; adapterSent = false
+            trailingWhitespace.completed(now: ProcessInfo.processInfo.systemUptime)
             diagnosticSummary = "adapterProtocol=" + kind.rawValue
             if adapterAfterCapability {
                 adapterAfterCapability = false
@@ -111,6 +123,9 @@ final class OBDDiscovery: NSObject, ObservableObject, CBCentralManagerDelegate, 
                     cancel(status: "ECU-Protokoll nach 0100 nicht als 6/A6 bestaetigt.", code: "ecu_protocol_hold", includeDiagnostic: true); return
                 }
                 ecuProtocolVerified = true
+                ecuTrace.mark(.stationaryReadings)
+                status = "ECU-Protokoll 6/A6 bestätigt. Geschwindigkeit/Drehzahl im Stand lesen."
+                statusCode = "ecu_stationary_readings"
                 // Keep planner capability result; no extra 0100 or hidden retry.
                 let marker = generation
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in
@@ -123,15 +138,29 @@ final class OBDDiscovery: NSObject, ObservableObject, CBCentralManagerDelegate, 
             guard kind != .unsupported else {
                 cancel(status: "Adapter meldet anderes Protokoll; keine ECU-Abfrage.", code: "adapter_protocol_hold", includeDiagnostic: true); return
             }
-            adapterReady = true; status = "Adapter bereit - ECU im Stand separat verbinden."
+            adapterReady = true; ecuTrace.mark(.adapterReady)
+            status = "Adapter bereit - ECU im Stand separat verbinden (60 s Zeitfenster)."
             statusCode = "adapter_ready"
             armTimeout(seconds: 60, code: "ecu_test_expired")
         }
     }
     func stationaryTest() {
-        guard !surveyActive, !busy, profileReady, adapterReady, !stationaryPassed,
+        guard !surveyActive else { return }
+        guard !busy, profileReady, adapterReady, !stationaryPassed,
               let selected = selected, selected.state == .connected,
-              let rx = receiveCharacteristic, sendCharacteristic != nil else { return }
+              let rx = receiveCharacteristic, sendCharacteristic != nil else {
+            // Previously silent: the UI could remain at "Adapter bereit" although
+            // this explicit tap was rejected by current transport state.
+            ecuTrace.beginECU()
+            ecuTrace.end(code: "adapter_ready_guard", link: .noConnection)
+            status = "ECU-Leseprüfung nicht gestartet: Adapterzustand nicht bestätigt. Im Stand erneut suchen."
+            statusCode = "adapter_ready_guard"
+            return
+        }
+        ecuTrace.beginECU()
+        guard targetSelection.lock(parked: true) else {
+            cancel(status: "ECU-Leseziel nicht bestätigt.", code: "adapter_ready_guard"); return
+        }
         timer?.cancel()
         latestSpeed = nil; latestRPM = nil; sampleCount = 0
         diagnosticSummary = nil; responseSource = nil
@@ -147,13 +176,14 @@ final class OBDDiscovery: NSObject, ObservableObject, CBCentralManagerDelegate, 
 
     func beginSurvey() -> String {
         let code = statusCode
-        if stationaryPassed, profileReady, adapterReady, ecuProtocolVerified, let peripheral = selected, peripheral.state == .connected,
+        if stationaryPassed, profileReady, adapterReady, ecuProtocolVerified, activeReadTarget != nil, let peripheral = selected, peripheral.state == .connected,
            receiveCharacteristic?.isNotifying == true, sendCharacteristic != nil, !probing {
             timer?.cancel()
             surveyActive = true
             sampleCount = 0; latestSpeed = nil; latestRPM = nil
             status = "OBD aktiv: unterstützte PIDs neu prüfen."
             statusCode = "stationary_passed_polling"
+            ecuTrace.mark(.survey)
             startPolling()
             return statusCode
         }
@@ -195,6 +225,15 @@ final class OBDDiscovery: NSObject, ObservableObject, CBCentralManagerDelegate, 
         DispatchQueue.main.asyncAfter(deadline: .now() + seconds, execute: work)
     }
     private func cancel(status: String, code: String, includeDiagnostic: Bool = false) {
+        // Distinguish an app-requested disconnect from radio/other-client loss.
+        let linkEnd: ECUProbeTrace.LinkEnd
+        if code == "disconnected" || code == "bluetooth_unavailable" || code == "connection_failed" {
+            linkEnd = .transportDisconnect
+        } else if selected?.state == .connected || selected?.state == .connecting {
+            linkEnd = .applicationDisconnect
+        } else { linkEnd = .noConnection }
+        ecuTrace.end(code: code, link: linkEnd)
+        trailingWhitespace.reset()
         generation = UUID(); timer?.cancel(); timer = nil
         pollTimer?.invalidate(); pollTimer = nil
         planner.stop(); parser.reset(); deliveryGate.stop(); responseSource = nil
@@ -209,6 +248,7 @@ final class OBDDiscovery: NSObject, ObservableObject, CBCentralManagerDelegate, 
         profileReady = false; stationaryPassed = false; adapterReady = false
         adapterChecking = false; adapterSent = false; adapterProbe.stop()
         adapterAfterCapability = false; ecuProtocolVerified = false
+        targetSelection.release()
         latestSpeed = nil; latestRPM = nil
         self.status = status; statusCode = code
         if surveyActive {
@@ -368,12 +408,16 @@ final class OBDDiscovery: NSObject, ObservableObject, CBCentralManagerDelegate, 
         probing = false; busy = false; stationaryPassed = true
         status = responseSource == .can11(0x7E8) ? "ECU 7E8 verbunden. Aufnahme im Stand starten." : "Mode01 verbunden; ECU-ID ohne Header nicht verifiziert. Aufnahme im Stand starten."
         statusCode = "ecu_verified"
+        ecuTrace.mark(.verified)
         armTimeout(seconds: 60, code: "stationary_test_expired")
     }
     func peripheral(_ peripheral: CBPeripheral, didUpdateValueFor characteristic: CBCharacteristic, error: Error?) {
         let receivedUptime = ProcessInfo.processInfo.systemUptime
         let receivedEpoch = Date().timeIntervalSince1970
         guard peripheral === selected, characteristic === receiveCharacteristic, probing || surveyActive || adapterChecking else { return }
+        if error == nil, let value = characteristic.value, planner.pendingPID == nil,
+           (!adapterChecking || !adapterSent),
+           trailingWhitespace.consume(Array(value), now: receivedUptime) { return }
         if adapterChecking {
             guard error == nil, let value = characteristic.value else { handleAdapter(.failed); return }
             handleAdapter(adapterProbe.push(Array(value), now: receivedUptime)); return
@@ -381,12 +425,16 @@ final class OBDDiscovery: NSObject, ObservableObject, CBCentralManagerDelegate, 
         guard error == nil, let value = characteristic.value, let expected = planner.pendingPID else {
             cancel(status: "Unerwartete OBD-Antwort.", code: "unexpected_response"); return
         }
-        switch parser.push(Array(value), expected: expected) {
+        guard let policy = activeReadTarget else {
+            cancel(status: "ECU-Leseziel nicht bestätigt.", code: "response_source_unknown"); return
+        }
+        switch parser.push(Array(value), expected: expected, policy: policy, requiredSource: responseSource) {
         case .waiting: return
         case .failed(let issue):
             diagnosticSummary = parser.lastDiagnostic?.summary
             cancel(status: "OBD-Antwort nicht eindeutig: " + issue.rawValue, code: issue.rawValue, includeDiagnostic: true)
         case .payload(let payload):
+            trailingWhitespace.completed(now: receivedUptime)
             guard let source = parser.source else { cancel(status: "OBD-Quellenformat nicht bestätigt.", code: "response_source_unknown"); return }
             guard source == .can11(0x7E8) || source == .headerFree else {
                 diagnosticSummary = parser.lastDiagnostic.map { $0.summary + ";sourceProfileMismatch=1" }
@@ -428,6 +476,9 @@ final class OBDDiscovery: NSObject, ObservableObject, CBCentralManagerDelegate, 
                     needed = Set(planner.allowed)
                     pollTimer?.invalidate(); pollTimer = nil
                     adapterAfterCapability = true; adapterChecking = true; adapterSent = false
+                    ecuTrace.mark(.protocolRecheck)
+                    status = "ECU-Fähigkeiten gelesen. CAN-Protokoll 6/A6 erneut bestätigen."
+                    statusCode = "ecu_protocol_recheck"
                     let marker = generation
                     DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in
                         guard let self = self, self.generation == marker, self.probing, self.adapterAfterCapability else { return }

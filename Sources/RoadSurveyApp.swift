@@ -75,6 +75,17 @@ private struct OBDDiscoveryView: View {
         VStack(alignment: .leading, spacing: 8) {
             Text("OBD/Bluetooth · optional").font(.headline)
             Text(obd.status).font(.footnote).foregroundStyle(.secondary)
+            if obd.ecuTrace.phase != .idle || obd.ecuTrace.failure != nil {
+                Text("ECU-Phase (ohne Nutzdaten): " + obd.ecuTrace.summary)
+                    .font(.caption2).foregroundStyle(.secondary).textSelection(.enabled)
+                if obd.ecuTrace.linkEnd == .applicationDisconnect {
+                    Text("Die App hat nach dem Fehler oder Zeitlimit Bluetooth bewusst getrennt. Nur im Stand erneut verbinden.")
+                        .font(.caption).foregroundStyle(.secondary)
+                } else if obd.ecuTrace.linkEnd == .transportDisconnect {
+                    Text("Bluetooth-Verbindung verloren. Möglicherweise nutzt ein anderes Gerät den Adapter. Im Stand erneut verbinden.")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
+            }
             if let diagnosis = obd.diagnosticSummary {
                 Text("Diagnose (ohne Nutzdaten): " + diagnosis).font(.caption2).foregroundStyle(.secondary).textSelection(.enabled)
             }
@@ -90,6 +101,17 @@ private struct OBDDiscoveryView: View {
             if obd.profileReady && !obd.adapterReady {
                 Button("Prius-Profil 11 Bit / 500 kbit im Stand vorbereiten") { obd.checkAdapter() }
                     .buttonStyle(.borderedProminent).disabled(obd.busy)
+            }
+            if obd.adapterReady {
+                Picker("ECU-Leseziel", selection: Binding(get: { obd.readTarget }, set: { obd.setReadTarget($0) })) {
+                    ForEach(ELMResponsePolicy.allCases) { target in Text(target.title).tag(target) }
+                }
+                .pickerStyle(.menu)
+                .disabled(obd.busy || obd.stationaryPassed)
+                Text(obd.readTarget == .verifiedPriusECM
+                     ? "Nur auswählen, wenn ECM 7E8 am Prius+ bestätigt ist. Erfordert Antworten mit CAN-Header."
+                     : "Standard: keine Auswahl zwischen mehreren Steuergeräten.")
+                    .font(.caption).foregroundStyle(.secondary)
             }
             if obd.adapterReady && !obd.stationaryPassed {
                 Button("ECU im Stand verbinden / Leseprüfung") { obd.stationaryTest() }

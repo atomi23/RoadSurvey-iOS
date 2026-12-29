@@ -132,11 +132,39 @@ enum ELMResponseSource: Equatable {
     case headerFree
     case can11(UInt16)
 }
+// Public default remains generic: the exact FD+ GATT profile identifies the
+// adapter, not the vehicle. Only an explicit parked target selects ECM 7E8.
+enum ELMResponsePolicy: String, CaseIterable, Identifiable {
+    case singleResponder, verifiedPriusECM
+    var id: String { rawValue }
+    var title: String {
+        switch self {
+        case .singleResponder: return "Standard (eindeutig)"
+        case .verifiedPriusECM: return "Prius+ · ECM 7E8 (manuell)"
+        }
+    }
+}
+struct OBDTargetSelection {
+    private(set) var selected: ELMResponsePolicy = .singleResponder
+    private(set) var active: ELMResponsePolicy?
+    @discardableResult
+    mutating func choose(_ target: ELMResponsePolicy, parked: Bool) -> Bool {
+        guard parked, active == nil else { return false }
+        selected = target; return true
+    }
+    @discardableResult
+    mutating func lock(parked: Bool) -> Bool {
+        guard parked, active == nil else { return false }
+        active = selected; return true
+    }
+    mutating func release() { active = nil }
+}
 enum ELMReplyShape: String, Equatable {
     case headerFree, can11SingleFrame, adapterStatus, empty
     case overflow, nonASCII, trailingAfterPrompt, invalidHex, noPrompt
     case unsupportedHeader, canLengthMismatch, canPadding, unexpectedPID
-    case sourceConflict, negative, unknownText
+    case sourceConflict, negative, unknownText, can11PrimarySelected, primaryResponderMissing
+    case headeredMultiResponder, headerFreeConflict, mixedFraming, primaryHeaderRequired, sameResponderConflict, sourceContinuityChanged
 }
 // Bounded counts and a fixed enum only. Never include bytes, raw text, headers,
 // ECU IDs, VIN, unrelated payload, device identity or locations.
@@ -146,8 +174,14 @@ struct ELMReplyDiagnostic: Equatable {
     let lineCount: Int
     let prompt: Bool
     let shape: ELMReplyShape
+    let validatedCANCount: Int?
+    let sawHeaderless: Bool?
     var summary: String {
-        "bytes=\(byteCount);fragments=\(fragmentCount);lines=\(lineCount);prompt=\(prompt ? 1 : 0);shape=\(shape.rawValue)"
+        var result = "bytes=\(byteCount);fragments=\(fragmentCount);lines=\(lineCount);prompt=\(prompt ? 1 : 0);shape=\(shape.rawValue)"
+        if let n = validatedCANCount, let headerless = sawHeaderless {
+            result += ";validatedCAN=\(n);headerless=\(headerless ? 1 : 0)"
+        }
+        return result
     }
 }
 struct ELMReplyParser {
@@ -162,15 +196,18 @@ struct ELMReplyParser {
     var pendingDiagnostic: ELMReplyDiagnostic {
         ELMReplyDiagnostic(byteCount: buffer.count, fragmentCount: fragments,
                            lineCount: buffer.filter { $0 == 13 }.count,
-                           prompt: false, shape: .noPrompt)
+                           prompt: false, shape: .noPrompt, validatedCANCount: nil, sawHeaderless: nil)
     }
 
     private mutating func complete(_ result: ELMReplyResult, shape: ELMReplyShape,
                                    lines: Int, prompt: Bool, count: Int? = nil,
-                                   acceptedSource: ELMResponseSource? = nil) -> ELMReplyResult {
+                                   acceptedSource: ELMResponseSource? = nil,
+                                   validatedCANCount: Int? = nil, sawHeaderless: Bool? = nil) -> ELMReplyResult {
         lastDiagnostic = ELMReplyDiagnostic(byteCount: min(Self.maxBytes + 1, count ?? buffer.count),
                                             fragmentCount: min(Self.maxFragments + 1, fragments),
-                                            lineCount: min(Self.maxBytes, lines), prompt: prompt, shape: shape)
+                                            lineCount: min(Self.maxBytes, lines), prompt: prompt, shape: shape,
+                                            validatedCANCount: validatedCANCount.map { min(8, max(0, $0)) },
+                                            sawHeaderless: sawHeaderless)
         buffer.removeAll(keepingCapacity: false)
         fragments = 0
         source = acceptedSource
@@ -187,7 +224,9 @@ struct ELMReplyParser {
         }
         return result
     }
-    mutating func push(_ fragment: [UInt8], expected: OBDPID) -> ELMReplyResult {
+    mutating func push(_ fragment: [UInt8], expected: OBDPID,
+                       policy: ELMResponsePolicy = .singleResponder,
+                       requiredSource: ELMResponseSource? = nil) -> ELMReplyResult {
         if fragments == 0 { source = nil; lastDiagnostic = nil }
         fragments = min(Self.maxFragments + 1, fragments + 1)
         let boundedCount = min(Self.maxBytes + 1, buffer.count + min(fragment.count, Self.maxBytes + 1))
@@ -213,6 +252,8 @@ struct ELMReplyParser {
         var accepted: [UInt8]?
         var acceptedSource: ELMResponseSource?
         var acceptedShape: ELMReplyShape = .empty
+        var validCANReplies: [UInt16: [UInt8]] = [:]
+        var unaddressedReply: [UInt8]?
         var echoSeen = false
         for text in lines {
             let compact = text.filter { $0 != " " && $0 != "\t" }
@@ -278,13 +319,70 @@ struct ELMReplyParser {
             guard payload[0] == 0x41, payload[1] == expected.rawValue else {
                 return complete(.failed(.malformed), shape: .unexpectedPID, lines: lines.count, prompt: true)
             }
-            if let prior = accepted, prior != payload || acceptedSource != replySource {
-                return complete(.failed(.conflictingResponses), shape: .sourceConflict, lines: lines.count, prompt: true)
+            if policy == .verifiedPriusECM {
+                // In explicit Prius ECM mode we require header-on, never infer
+                // 7E8 from an unaddressed response. Every line already passed
+                // the same requested PID, length, padding and frame validation.
+                switch replySource {
+                case .headerFree:
+                    if let prior = unaddressedReply, prior != payload {
+                        return complete(.failed(.conflictingResponses), shape: .headerFreeConflict, lines: lines.count, prompt: true,
+                                        validatedCANCount: validCANReplies.count, sawHeaderless: true)
+                    }
+                    unaddressedReply = payload
+                case .can11(let id):
+                    if let prior = validCANReplies[id], prior != payload {
+                        return complete(.failed(.conflictingResponses), shape: .sameResponderConflict, lines: lines.count, prompt: true,
+                                        validatedCANCount: validCANReplies.count, sawHeaderless: unaddressedReply != nil)
+                    }
+                    validCANReplies[id] = payload
+                }
+                // Used solely to prohibit late echo/SEARCHING after any data.
+                // Selection is not finalized until the complete prompt.
+                if accepted == nil { accepted = payload }
+            } else {
+                if let prior = accepted, prior != payload || acceptedSource != replySource {
+                    let failure: ELMReplyShape
+                    let count: Int
+                    let headerless: Bool
+                    switch (acceptedSource, replySource) {
+                    case (.some(.can11(let previous)), .can11(let current)):
+                        failure = previous == current ? .sameResponderConflict : .headeredMultiResponder
+                        count = previous == current ? 1 : 2; headerless = false
+                    case (.some(.headerFree), .headerFree):
+                        failure = .headerFreeConflict; count = 0; headerless = true
+                    default:
+                        failure = .mixedFraming; count = 1; headerless = true
+                    }
+                    return complete(.failed(.conflictingResponses), shape: failure, lines: lines.count, prompt: true,
+                                    validatedCANCount: count, sawHeaderless: headerless)
+                }
+                accepted = payload; acceptedSource = replySource; acceptedShape = shape
             }
-            accepted = payload; acceptedSource = replySource; acceptedShape = shape
+        }
+        if policy == .verifiedPriusECM {
+            if accepted == nil {
+                return complete(.failed(.empty), shape: .empty, lines: lines.count, prompt: true)
+            }
+            if unaddressedReply != nil {
+                let reason: ELMReplyShape = validCANReplies.isEmpty ? .primaryHeaderRequired : .mixedFraming
+                return complete(.failed(.conflictingResponses), shape: reason, lines: lines.count, prompt: true,
+                                validatedCANCount: validCANReplies.count, sawHeaderless: true)
+            }
+            guard let primary = validCANReplies[0x7E8] else {
+                return complete(.failed(.conflictingResponses), shape: .primaryResponderMissing, lines: lines.count, prompt: true,
+                                validatedCANCount: validCANReplies.count, sawHeaderless: false)
+            }
+            accepted = primary; acceptedSource = .can11(0x7E8)
+            acceptedShape = validCANReplies.count > 1 ? .can11PrimarySelected : .can11SingleFrame
         }
         guard let accepted = accepted, let acceptedSource = acceptedSource else {
             return complete(.failed(.empty), shape: .empty, lines: lines.count, prompt: true)
+        }
+        guard requiredSource == nil || requiredSource == acceptedSource else {
+            return complete(.failed(.conflictingResponses), shape: .sourceContinuityChanged, lines: lines.count, prompt: true,
+                            validatedCANCount: policy == .verifiedPriusECM ? validCANReplies.count : (acceptedSource == .headerFree ? 0 : 1),
+                            sawHeaderless: acceptedSource == .headerFree)
         }
         return complete(.payload(accepted), shape: acceptedShape, lines: lines.count,
                         prompt: true, acceptedSource: acceptedSource)
@@ -375,10 +473,14 @@ struct ELMAdapterProbe {
         acknowledged = true; return finish()
     }
     mutating func push(_ fragment: [UInt8], now: Double) -> ELMAdapterProbeResult {
-        guard !expired(now: now), staged == nil, fragments < 16,
+        guard !expired(now: now), fragments < 16,
               fragment.count <= 64 - bytes.count,
               fragment.allSatisfy({ $0 == 9 || $0 == 10 || $0 == 13 || (32...126).contains($0) }) else { return fail() }
         fragments += 1; bytes.append(contentsOf: fragment)
+        if staged != nil {
+            guard !fragment.isEmpty, fragment.allSatisfy({ [UInt8(9),10,13,32].contains($0) }) else { return fail() }
+            return .waiting
+        }
         guard let prompt = bytes.firstIndex(of: 62) else { return .waiting }
         guard bytes.dropFirst(prompt + 1).allSatisfy({ [UInt8(9),10,13,32].contains($0) }),
               let body = String(bytes: bytes.prefix(prompt), encoding: .ascii) else { return fail() }
@@ -395,5 +497,60 @@ struct ELMAdapterProbe {
         default: return fail()
         }
         return finish()
+    }
+}
+
+// Sanitized phase and terminal reason, independent of BLE/UI status strings.
+// A subsequent scan may change phase, but only an explicit ECU attempt clears
+// the previous failure. No raw bytes, device identifiers or ECU values.
+struct ECUProbeTrace {
+    enum Phase: String { case idle, adapterCheck, adapterReady, capability, protocolRecheck, stationaryReadings, verified, survey }
+    enum LinkEnd: String { case none, applicationDisconnect, transportDisconnect, noConnection }
+    private(set) var phase: Phase = .idle
+    private(set) var failure: String?
+    private(set) var failedPhase: Phase?
+    private(set) var linkEnd: LinkEnd = .none
+
+    mutating func mark(_ phase: Phase) { self.phase = phase }
+    mutating func beginECU() { phase = .capability; failure = nil; failedPhase = nil; linkEnd = .none }
+    mutating func end(code: String, link: LinkEnd) {
+        // Only fixed internal status codes are allowed; never arbitrary errors.
+        let safeCodes: Set<String> = ["adapter_unverified", "adapter_protocol_hold", "ecu_protocol_hold", "ecu_test_expired",
+            "stationary_test_expired", "notification_timeout", "adapter_response_timeout", "adapter_notification_timeout",
+            "adapter_ready_guard", "probe_interrupted", "transport_unavailable", "write_timeout",
+            "response_timeout_or_unsupported", "pid_not_allowed", "delivery_gate_busy", "notify_failed",
+            "unexpected_response", "malformed", "adapterError", "negativeResponse", "empty",
+            "conflictingResponses", "response_source_unknown", "ecu_source_mismatch", "response_source_changed",
+            "response_rejected", "delivery_rejected", "unsupported_pids", "invalid_value", "vehicle_not_stationary",
+            "bluetooth_unavailable", "connection_failed", "disconnected", "profile_changed", "discovery_failed",
+            "profile_unverified", "connection_timeout", "scan_timeout"]
+        guard code != "scan_requested", code != "not_requested", code != "adapter_ready", code != "ecu_verified" else { return }
+        guard phase != .idle || failure == nil else { return }
+        if failure != nil { return } // retain first causal terminal outcome until explicit ECU retry
+        failure = safeCodes.contains(code) ? code : "other"
+        failedPhase = phase; linkEnd = link
+    }
+    var summary: String {
+        var result = "phase=" + phase.rawValue
+        if let failure = failure, let failedPhase = failedPhase {
+            result += ";lastFailure=" + failure + ";failedPhase=" + failedPhase.rawValue + ";linkEnd=" + linkEnd.rawValue
+        }
+        return result
+    }
+}
+
+// Permit only bounded whitespace that is separately delivered immediately after
+// a verified prompt. Never absorb a second prompt, any data, or stale noise.
+struct ELMTrailingWhitespaceGate {
+    private var completion: Double?
+    private var fragments = 0
+    private var bytes = 0
+    mutating func reset() { completion = nil; fragments = 0; bytes = 0 }
+    mutating func completed(now: Double) { reset(); if now.isFinite { completion = now } }
+    mutating func consume(_ fragment: [UInt8], now: Double) -> Bool {
+        guard let time = completion, now.isFinite, now >= time, now - time <= 0.5,
+              fragments < 4, !fragment.isEmpty, fragment.count <= 64 - bytes,
+              fragment.allSatisfy({ [UInt8(9),10,13,32].contains($0) }) else { return false }
+        fragments += 1; bytes += fragment.count; return true
     }
 }

@@ -77,3 +77,16 @@ User independently confirmed 11-bit CAN 500 kbaud and ECU 7E8 on Prius. Explicit
 - Deletes only a known regular app-generated CSV and its exact matching regular ZIP in app-created UUID temporary folders; never recursively removes a directory.
 - Shared copies outside the app remain intact. Existing background recording, read-only ECU handshake and lossless exports are retained.
 - Synthetic catalog tests run with the existing Mac Swift test command. Device verification remains required. 
+## 1.7.0 build 8 - ECU phase and disconnect diagnostics
+- Records the explicit parked ECU capability, protocol recheck, stationary readings, verified and survey phases. Last sanitized failure and disconnect origin remain visible across scans until the next explicit parked ECU attempt.
+- The previous silent tap guard reports rejection instead of leaving "Adapter bereit" with no explanation.
+- A fail-closed disconnect is intentional; a Bluetooth transport loss is shown separately. No automatic reconnect, no competing-client detection or control, no new OBD commands.
+- Bounded harmless whitespace notifications immediately following a completed prompt no longer cause false unexpected-response rejection. Second prompts, arbitrary data, delayed/noisy fragments, conflicting replies and missing ACK still fail.
+- Physical cause of the reported connection loss is not proven. Test parked with the other client disconnected; native/device verification still required.
+### Explicit ECM target refinement (1.7.0 build 8, unreleased)
+- Generic strict default unchanged: no attribution among distinct sources; a single headerless response stays source-unknown.
+- Only a manual parked Prius+ ECM target selects the known 7E8 CAN responder. Selected target is locked until stop/disconnect; no automatic reconnect or target selection.
+- Every 7E8..7EF reply must pass the original frame, length, padding, service and requested PID validation. Conflicting duplicates from any source, mixed framing, malformed/negative reply, missing 7E8 and headerless ambiguity fail closed. Only the exact primary payload is used, never a bitmap union or another ECU.
+- Capability, speed and RPM remain the same existing read-only requests, and consistent source is required throughout. No adapter format/configuration write or vehicle control.
+- The actual two-line source-conflict diagnostic does not establish whether the replies contained headers; if not, explicit Prius mode correctly refuses. Physical test only parked.
+- Failure diagnostics distinguish headered multi-responder, headerless conflict, mixed framing, missing required header or primary, and source continuity; optional counts reflect already validated addressed responders without identities or values.
