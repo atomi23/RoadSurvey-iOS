@@ -42,7 +42,7 @@ final class SessionWriter {
         file = try FileHandle(forWritingTo: url)
         try write(SurveyCSV.header)
         try append(kind: "start", epoch: startEpoch, uptime: startUptime, values: [
-            "note": "app_version=1.4.0; background_location_while_recording; target_motion_hz=50; motion_background_best_effort; motion_epoch_estimated; units_g; orientation_xArbitraryZVertical"
+            "note": "app_version=1.6.0; background_location_while_recording; target_motion_hz=50; motion_background_best_effort; motion_epoch_estimated; units_g; orientation_xArbitraryZVertical"
         ])
         try file?.synchronize()
     }
@@ -86,10 +86,10 @@ final class SessionWriter {
     static func list() throws -> [URL] {
         let dir = try directory()
         return try FileManager.default.contentsOfDirectory(at: dir,
-                      includingPropertiesForKeys: [.isRegularFileKey],
+                      includingPropertiesForKeys: [.isRegularFileKey, .isSymbolicLinkKey],
                       options: [.skipsHiddenFiles])
             .filter { $0.pathExtension == "csv" && $0.lastPathComponent.hasPrefix("RoadSurvey-") &&
-                (try? $0.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile) == true }
+                (try? $0.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile) == true && (try? $0.resourceValues(forKeys: [.isSymbolicLinkKey]).isSymbolicLink) == false }
             .sorted { $0.lastPathComponent > $1.lastPathComponent }
     }
 }

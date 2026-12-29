@@ -127,6 +127,14 @@ struct SurveyView: View {
     @State private var exportNotice: String?
     @State private var zipDirectory: URL?
     @State private var zipBusy = false
+    @State private var pendingDeletion: URL?
+    @State private var deletePresented = false
+    @State private var savedDays: [SessionCatalog.Day] = []
+    @Environment(\.scenePhase) private var recordingListPhase
+    private var sharing: Bool { zipBusy || share != nil || splitDirectory != nil || zipDirectory != nil }
+    private var sessionActionsBlocked: Bool {
+        recorder.isRecording || recorder.requestingPermission || sharing || deletePresented
+    }
     private var elapsed: String {
         let seconds = Int(recorder.duration)
         return String(format: "%02d:%02d:%02d", seconds / 3600, (seconds / 60) % 60, seconds % 60)
@@ -189,7 +197,7 @@ struct SurveyView: View {
                     }
                     .buttonStyle(.borderedProminent)
                     .tint(recorder.isRecording ? .red : .teal)
-                    .disabled(recorder.requestingPermission || zipBusy)
+                    .disabled(recorder.requestingPermission || (!recorder.isRecording && (sharing || deletePresented)))
                     VStack(alignment: .leading, spacing: 6) {
                         Label("Vor der Fahrt starten, erst im Stand stoppen.", systemImage: "exclamationmark.triangle")
                             .font(.footnote.weight(.semibold))
@@ -205,49 +213,33 @@ struct SurveyView: View {
                     if recorder.sessions.isEmpty {
                         Text("Noch keine Messung gespeichert.").foregroundStyle(.secondary)
                     }
-                    ForEach(recorder.sessions, id: \.self) { url in
-                        HStack(alignment: .center) {
-                            VStack(alignment: .leading) {
-                                Text(url.deletingPathExtension().lastPathComponent)
-                                    .font(.footnote).lineLimit(2)
-                                let n = (try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0
-                                Text(ByteCountFormatter.string(fromByteCount: Int64(n), countStyle: .file))
-                                    .font(.caption).foregroundStyle(.secondary)
-                            }
-                            Spacer()
-                            VStack(alignment: .trailing) {
-                                Button {
-                                    share = ExportItem(urls: [url])
-                                } label: {
-                                    Label("Teilen", systemImage: "square.and.arrow.up").font(.subheadline)
-                                }.buttonStyle(.bordered)
-                                Button {
-                                    do {
-                                        let urls = try SplitExport.makeParts(source: url)
-                                        splitDirectory = urls.first?.deletingLastPathComponent()
-                                        share = ExportItem(urls: urls)
-                                    } catch {
-                                        exportError = "Teilexport fehlgeschlagen: " + error.localizedDescription
-                                    }
-                                } label: {
-                                    Text("Teilen in Teilen").font(.caption)
-                                }.buttonStyle(.bordered)
-                                Button("ZIP teilen") { prepareZip(source: url, wantsMail: false) }
-                                    .buttonStyle(.bordered)
-                                    .accessibilityHint("Erstellt lokal ein ZIP und öffnet die Teilen-Funktion.")
-                                Button("ZIP per E-Mail") { prepareZip(source: url, wantsMail: true) }
-                                    .buttonStyle(.bordered)
-                                    .accessibilityHint("Öffnet einen Mail-Entwurf mit ZIP-Anhang. Empfänger und Senden bestimmst du.")
+                    ForEach(savedDays) { day in
+                        VStack(alignment: .leading, spacing: 10) {
+                            Text(day.date.formatted(date: .complete, time: .omitted))
+                                .font(.subheadline.bold()).accessibilityAddTraits(.isHeader)
+                            ForEach(day.trips) { trip in
+                                savedTripRow(trip)
                             }
                         }
                     }
-                    .disabled(recorder.isRecording || recorder.requestingPermission || zipBusy)
+                    .disabled(sessionActionsBlocked)
                     if let exportError = exportError { Text(exportError).font(.footnote).foregroundStyle(.red) }
                     if let exportNotice = exportNotice { Text(exportNotice).font(.footnote).foregroundStyle(.secondary) }
                 }.padding(20)
             }
+            .onAppear { savedDays = SessionCatalog.days(recorder.sessions) }
+            .onChange(of: recorder.sessions) { urls in savedDays = SessionCatalog.days(urls) }
+            .onChange(of: recordingListPhase) { phase in
+                if phase == .active { savedDays = SessionCatalog.days(recorder.sessions) }
+            }
             .navigationTitle("ASPHALT · Survey")
             .navigationBarTitleDisplayMode(.inline)
+            .alert("Messung endgültig löschen?", isPresented: $deletePresented, presenting: pendingDeletion) { url in
+                Button("Löschen", role: .destructive) { confirmDelete(url) }
+                Button("Abbrechen", role: .cancel) { pendingDeletion = nil }
+            } message: { url in
+                Text("Nur diese lokale Messung und ihr temporäres ZIP werden gelöscht. Bereits geteilte Kopien bleiben erhalten.\n" + url.lastPathComponent)
+            }
             .sheet(item: $share, onDismiss: {
                 if let directory = splitDirectory {
                     try? FileManager.default.removeItem(at: directory)
@@ -270,8 +262,73 @@ struct SurveyView: View {
         }
     }
 
+    private func savedTripRow(_ trip: SessionCatalog.Trip) -> some View {
+        let url = trip.url
+        return HStack(alignment: .center) {
+                            VStack(alignment: .leading) {
+                                Text(trip.date.formatted(date: .omitted, time: .shortened))
+                                    .font(.subheadline.bold())
+                                Text(url.deletingPathExtension().lastPathComponent)
+                                    .font(.footnote).lineLimit(2)
+                                let n = (try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0
+                                Text(ByteCountFormatter.string(fromByteCount: Int64(n), countStyle: .file))
+                                    .font(.caption).foregroundStyle(.secondary)
+                            }
+                            Spacer()
+                            VStack(alignment: .trailing) {
+                                Button {
+                                    guard !sessionActionsBlocked, recorder.sessions.contains(url) else { return }
+                                    share = ExportItem(urls: [url])
+                                } label: {
+                                    Label("Teilen", systemImage: "square.and.arrow.up").font(.subheadline)
+                                }.buttonStyle(.bordered)
+                                Button {
+                                    do {
+                                        guard !sessionActionsBlocked, recorder.sessions.contains(url) else { return }
+                                        let urls = try SplitExport.makeParts(source: url)
+                                        splitDirectory = urls.first?.deletingLastPathComponent()
+                                        share = ExportItem(urls: urls)
+                                    } catch {
+                                        exportError = "Teilexport fehlgeschlagen: " + error.localizedDescription
+                                    }
+                                } label: {
+                                    Text("Teilen in Teilen").font(.caption)
+                                }.buttonStyle(.bordered)
+                                Button("ZIP teilen") { prepareZip(source: url, wantsMail: false) }
+                                    .buttonStyle(.bordered)
+                                    .accessibilityHint("Erstellt lokal ein ZIP und öffnet die Teilen-Funktion.")
+                                Button("ZIP per E-Mail") { prepareZip(source: url, wantsMail: true) }
+                                    .buttonStyle(.bordered)
+                                    .accessibilityHint("Öffnet einen Mail-Entwurf mit ZIP-Anhang. Empfänger und Senden bestimmst du.")
+                                Button(role: .destructive) {
+                                    guard !sessionActionsBlocked, recorder.sessions.contains(url) else { return }
+                                    pendingDeletion = url
+                                    deletePresented = true
+                                } label: {
+                                    Label("Löschen", systemImage: "trash").font(.caption)
+                                }.buttonStyle(.bordered)
+                                 .accessibilityHint("Fragt vor dem endgültigen Löschen dieser Messung nach.")
+                            }
+                        }
+
+    }
+
+    private func confirmDelete(_ url: URL) {
+        defer { pendingDeletion = nil }
+        guard pendingDeletion == url, !sharing else { return }
+        do {
+            try recorder.deleteSavedSession(url, sharing: sharing)
+            exportError = nil
+            exportNotice = "Messung gelöscht."
+        } catch {
+            exportNotice = nil
+            exportError = "Messung konnte nicht gelöscht werden: " + error.localizedDescription
+            recorder.refreshSessions()
+        }
+    }
+
     private func prepareZip(source: URL, wantsMail: Bool) {
-        guard !recorder.isRecording, !recorder.requestingPermission, !zipBusy,
+        guard !sessionActionsBlocked,
               share == nil, recorder.sessions.contains(source) else { return }
         zipBusy = true; exportError = nil; exportNotice = nil
         let mailAvailable = wantsMail && MFMailComposeViewController.canSendMail()
@@ -285,7 +342,7 @@ struct SurveyView: View {
                     ? (try? Data(contentsOf: archive, options: .mappedIfSafe)) : nil
                 DispatchQueue.main.async {
                     zipBusy = false
-                    guard !recorder.isRecording else {
+                    guard !recorder.isRecording, !recorder.requestingPermission, !deletePresented else {
                         ZipExport.discardTemporaryDirectory(archive.deletingLastPathComponent())
                         exportError = "ZIP-Export beendet: Aufnahme aktiv."
                         return

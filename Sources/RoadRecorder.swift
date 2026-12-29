@@ -69,6 +69,15 @@ final class RoadRecorder: NSObject, ObservableObject, CLLocationManagerDelegate 
         catch { status = "Lokale Dateien konnten nicht gelesen werden: " + error.localizedDescription }
     }
 
+    func deleteSavedSession(_ url: URL, sharing: Bool) throws {
+        guard !isRecording, !requestingPermission, writer == nil, !sharing else {
+            throw SessionCatalog.DeleteError.busy
+        }
+        try SessionCatalog.delete(url, known: sessions, sessionsRoot: SessionWriter.directory(),
+                                  stagingRoot: FileManager.default.temporaryDirectory, busy: sharing)
+        refreshSessions()
+    }
+
     func start() {
         guard !isRecording, !requestingPermission else { return }
         guard motion.isDeviceMotionAvailable else {

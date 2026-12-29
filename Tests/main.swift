@@ -262,4 +262,53 @@ assertThat(adapterProbe.push(Array("A6\r>extra".utf8), now: 7.1) == .failed, "tr
 assertThat(adapterProbe.begin(parked: true, now: 8), "new action")
 assertThat(adapterProbe.expired(now: 10), "adapter timeout")
 
-print("\(count) Swift math/CSV/OBD/ZIP assertions passed")
+
+let fixtureRoot = FileManager.default.temporaryDirectory.appendingPathComponent("RoadSurveyCatalogFixture-" + UUID().uuidString)
+let fixtureSessions = fixtureRoot.appendingPathComponent("sessions", isDirectory: true)
+let fixtureTemp = fixtureRoot.appendingPathComponent("temp", isDirectory: true)
+try FileManager.default.createDirectory(at: fixtureSessions, withIntermediateDirectories: true)
+try FileManager.default.createDirectory(at: fixtureTemp, withIntermediateDirectories: true)
+defer { try? FileManager.default.removeItem(at: fixtureRoot) }
+let a = fixtureSessions.appendingPathComponent("RoadSurvey-20261228-230001-12345678.csv")
+let b = fixtureSessions.appendingPathComponent("RoadSurvey-20261229-000002-12345679.csv")
+let c = fixtureSessions.appendingPathComponent("RoadSurvey-20261229-000002-12345680.csv")
+let d = fixtureSessions.appendingPathComponent("RoadSurvey-20261228-220001-12345681.csv")
+let catalogFiles = [a,b,c,d]
+for file in catalogFiles { try Data("synthetic".utf8).write(to: file) }
+var berlin = Calendar(identifier: .gregorian)
+berlin.timeZone = TimeZone(identifier: "Europe/Berlin")!
+let grouped = SessionCatalog.days([a,d,b,c], calendar: berlin)
+assertThat(grouped.count == 2, "local midnight grouping")
+assertThat(grouped[0].trips.map(\.url) == [c,b,a], "newest first with stable filename tie")
+assertThat(grouped[1].trips.map(\.url) == [d], "UTC prior day groups by local calendar")
+assertThat(SessionCatalog.startDate("RoadSurvey-20260230-123456-12345678.csv") == nil, "invalid calendar date rejected")
+assertThat(SessionCatalog.startDate("RoadSurvey-20261229-000002-../../x.csv") == nil, "invalid filename rejected")
+let derived = fixtureTemp.appendingPathComponent("RoadSurveyZip-" + UUID().uuidString, isDirectory: true)
+try FileManager.default.createDirectory(at: derived, withIntermediateDirectories: false)
+let z = derived.appendingPathComponent(a.deletingPathExtension().lastPathComponent + ".zip")
+let otherZip = derived.appendingPathComponent(b.deletingPathExtension().lastPathComponent + ".zip")
+try Data("a archive".utf8).write(to: z)
+try Data("b archive".utf8).write(to: otherZip)
+let unrelated = fixtureTemp.appendingPathComponent(a.deletingPathExtension().lastPathComponent + ".zip")
+try Data("not owned".utf8).write(to: unrelated)
+func catalogDelete(_ file: URL, known: [URL], busy: Bool = false) -> Bool {
+    do { try SessionCatalog.delete(file, known: known, sessionsRoot: fixtureSessions, stagingRoot: fixtureTemp, busy: busy); return true }
+    catch { return false }
+}
+assertThat(!catalogDelete(a, known: catalogFiles, busy: true), "busy blocks deletion")
+assertThat(FileManager.default.fileExists(atPath: a.path) && FileManager.default.fileExists(atPath: z.path), "busy retains source and ZIP")
+assertThat(!catalogDelete(a, known: [b]), "unknown selection blocked")
+let outside = fixtureRoot.appendingPathComponent(a.lastPathComponent)
+try Data("outside".utf8).write(to: outside)
+assertThat(!catalogDelete(outside, known: [outside]), "outside selection blocked")
+let link = fixtureSessions.appendingPathComponent("RoadSurvey-20261229-000003-12345682.csv")
+try FileManager.default.createSymbolicLink(at: link, withDestinationURL: outside)
+assertThat(!catalogDelete(link, known: [link]), "symlink selection blocked")
+assertThat(FileManager.default.fileExists(atPath: outside.path), "outside source untouched")
+assertThat(catalogDelete(a, known: catalogFiles), "selected CSV deleted")
+assertThat(!FileManager.default.fileExists(atPath: a.path) && !FileManager.default.fileExists(atPath: z.path), "selected source and derived ZIP removed")
+assertThat(FileManager.default.fileExists(atPath: b.path) && FileManager.default.fileExists(atPath: otherZip.path), "other recordings and ZIP retained")
+assertThat(FileManager.default.fileExists(atPath: unrelated.path), "unowned same-name ZIP retained")
+assertThat(!catalogDelete(a, known: catalogFiles), "repeated deletion safely blocked")
+
+print("\(count) Swift math/CSV/OBD/ZIP/catalog assertions passed")

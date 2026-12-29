@@ -69,3 +69,11 @@ Der physische v1.4-Test meldete `malformed`, aber hatte noch keine Formdiagnose.
 
 ### Separate adapter / ECU handshake (candidate 07)
 User independently confirmed 11-bit CAN 500 kbaud and ECU 7E8 on Prius. Explicit parked adapter check sends read-only AT DPN; protocol 0/A0 is pending, 6/A6 is known CAN11, others HOLD. Separate parked ECU action issues one standard 0100; ELM may use its already configured automatic search (no new search setting). After a valid capability response, DPN is queried again and must return 6/A6, then mandatory zero speed and RPM if supported complete the check. Header 7E8 is accepted when available; other header IDs HOLD; header-free payload is accepted as standard Mode01 without falsely claiming ECU ID. No adapter configuration writes are introduced because exact FD+ EEPROM semantics were not confirmed. No new protocol setting, reset, proprietary messages, raw commands, VIN, vehicle settings, or firmware. Every request requires exact prompt and successful BLE ACK; no retry or hidden scan. DPN classification only, no raw adapter reply. Actual malformed cause remains unconfirmed. Source only, native/device validation pending.
+
+## 1.6.0 build 7 – gespeicherte Messungen
+- Local calendar day and time, descending, stable filename tiebreaker; UTC filename retained.
+- Explicit single-trip delete button and destructive confirmation showing the filename.
+- Recording, permission request, ZIP generation, and active share block deletion. No bulk delete.
+- Deletes only a known regular app-generated CSV and its exact matching regular ZIP in app-created UUID temporary folders; never recursively removes a directory.
+- Shared copies outside the app remain intact. Existing background recording, read-only ECU handshake and lossless exports are retained.
+- Synthetic catalog tests run with the existing Mac Swift test command. Device verification remains required. 
