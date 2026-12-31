@@ -70,6 +70,8 @@ private struct MailComposeSheet: UIViewControllerRepresentable {
 
 private struct OBDDiscoveryView: View {
     @ObservedObject var obd: OBDDiscovery
+    @State private var confirmHeaderMode = false
+    @State private var confirmHeaderRestore = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -125,7 +127,30 @@ private struct OBDDiscoveryView: View {
                      : "Standard: keine Auswahl zwischen mehreren Steuergeräten.")
                     .font(.caption).foregroundStyle(.secondary)
             }
-            if obd.adapterReady && !obd.stationaryPassed {
+            if let notice = obd.headerNotice {
+                Text(notice).font(.caption).foregroundStyle(.orange)
+            }
+            if obd.canTryHeaderMode {
+                Button("Experiment: fehlende CAN-Header im Stand aktivieren") { confirmHeaderMode = true }
+                    .buttonStyle(.bordered)
+                    .confirmationDialog("Fahrzeug steht sicher? Nur eigener vLinker FD+.", isPresented: $confirmHeaderMode, titleVisibility: .visible) {
+                        Button("Im Stand testen (H1)") { obd.startExperimentalHeaderMode() }
+                        Button("Abbrechen", role: .cancel) {}
+                    } message: {
+                        Text("Nur wenn 0100 erneut widersprüchliche Header-freie Antworten liefert, wird die Adapter-Anzeige mit H1 geändert. Keine Fahrzeugsteuerung. Firmware-Persistenz unbestätigt; H0 nur nach eigener Stand-Bestätigung und belegtem Ausgangszustand. Bei Abbruch/Trennung bleibt die Rückstellung unbekannt.")
+                    }
+            }
+            if obd.canRestoreHeaderMode {
+                Button("Header-Anzeige im Stand zurückstellen (H0)") { confirmHeaderRestore = true }
+                    .buttonStyle(.bordered)
+                    .confirmationDialog("Fahrzeug steht sicher? Header-Anzeige zurückstellen.", isPresented: $confirmHeaderRestore, titleVisibility: .visible) {
+                        Button("Im Stand zurückstellen") { obd.restoreHeaderMode() }
+                        Button("Abbrechen", role: .cancel) {}
+                    } message: {
+                        Text("Belegter Header-freier Ausgangszustand. H0 ändert nur die Adapter-Anzeige; Bestätigung der Firmware nach Trennung ist nicht verfügbar.")
+                    }
+            }
+            if obd.adapterReady && !obd.stationaryPassed && !obd.awaitingHeaderRestoration {
                 Button("ECU im Stand verbinden / Leseprüfung") { obd.stationaryTest() }
                     .buttonStyle(.borderedProminent).disabled(obd.busy)
             }

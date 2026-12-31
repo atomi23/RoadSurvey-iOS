@@ -439,4 +439,52 @@ assertThat(OBDParkedHold.sampleAge(now: 100, last: 95) == 5, "fresh sample age f
 assertThat(OBDParkedHold.sampleAge(now: 100, last: 101) == nil, "invalid future sample age rejected")
 assertThat(OBDParkedHold.sampleAge(now: 100, last: nil) == nil, "no sample never advertised fresh")
 
-print("\(count) Swift math/CSV/OBD/ZIP/catalog/ECU/ECM/parked hold assertions passed")
+
+// v1.9 explicit header-display experiment: independent, no payload selection or union.
+let gen23 = UUID(), stale23 = UUID()
+var gate23 = ELMHeaderGate()
+func bytes23(_ s: String) -> [UInt8] { Array(s.utf8) }
+assertThat(!gate23.begin(.baseline, parked: false, generation: gen23, now: 0), "headers experiment not admitted while unconfirmed parked")
+assertThat(gate23.begin(.baseline, parked: true, generation: gen23, now: 1), "explicit baseline")
+assertThat(!gate23.begin(.enable, parked: true, generation: gen23, now: 1.1), "one outstanding header command")
+assertThat(gate23.push(bytes23("0100\r41 00 BE 1F A8 13\r"), generation: gen23, now: 1.1) == .waiting, "fragmented conflict baseline")
+assertThat(gate23.push(bytes23("41 00 18 08 00 00\r>"), generation: gen23, now: 1.2) == .waiting, "baseline prompt alone insufficient")
+assertThat(gate23.ack(generation: gen23, success: true, now: 1.3) == .accepted(.baseline), "pure conflicting headerless baseline acknowledged, no bitmap returned")
+assertThat(gate23.begin(.enable, parked: true, generation: gen23, now: 2), "H1 gate")
+assertThat(gate23.ack(generation: gen23, success: true, now: 2.1) == .waiting, "H1 ACK alone insufficient")
+assertThat(gate23.push(bytes23("AT H1\rO"), generation: gen23, now: 2.2) == .waiting, "fragmented H1")
+assertThat(gate23.push(bytes23("K\r>"), generation: gen23, now: 2.3) == .accepted(.enable), "exact H1 prompt and ACK")
+assertThat(gate23.begin(.restore, parked: true, generation: gen23, now: 3), "H0 separate parked command")
+assertThat(gate23.push(bytes23("OK\r>"), generation: gen23, now: 3.1) == .waiting, "H0 reply staged until ACK")
+assertThat(gate23.push(bytes23(" \r"), generation: gen23, now: 3.2) == .waiting, "bounded trailing whitespace")
+assertThat(gate23.ack(generation: gen23, success: true, now: 3.3) == .accepted(.restore), "H0 ACK precisely confirmed")
+for bad in ["41 00 BE 1F A8 13\r>", "41 00 BE 1F A8 13\r41 00 BE 1F A8 13\r>",
+            "4100BE1FA813\r7E906410018080000\r>", "4100BE1FA813\r410018080000\r7E8064100BE1FA813\r>",
+            "4100BE1FA813\r410018080000\rNO DATA\r>", "4100BE1FA813\r410D18080000\r>",
+            "4100BE1FA813\r41001808000\r>", "4100BE1FA813\r410018080000\r>>",
+            "4100BE1FA813\r410018080000\r>noise", "4100BE1FA813\r410018080000\r0100\r>"] {
+    assertThat(gate23.begin(.baseline, parked: true, generation: gen23, now: 4), "baseline negative begin")
+    assertThat(gate23.push(bytes23(bad), generation: gen23, now: 4.1) == .failed && !gate23.active, "bad baseline fails closed")
+}
+for bad in ["?\r>", "ERROR\r>", "OK\rOK\r>", "OK\r>>", "AT H0\rOK\r>", "OK\r>reply", "OK\rNO DATA\r>", "7E8 03 41 0D 00\r>"] {
+    assertThat(gate23.begin(.enable, parked: true, generation: gen23, now: 5), "H1 negative begin")
+    assertThat(gate23.push(bytes23(bad), generation: gen23, now: 5.2) == .failed && !gate23.active, "not exact H1 OK prompt")
+}
+assertThat(gate23.begin(.enable, parked: true, generation: gen23, now: 6), "enable stale generation begin")
+assertThat(gate23.ack(generation: stale23, success: true, now: 6.1) == .failed, "stale ACK rejected")
+assertThat(gate23.begin(.restore, parked: true, generation: gen23, now: 7), "restore timeout begin")
+assertThat(gate23.ack(generation: gen23, success: true, now: 9) == .failed, "H0 late ACK not restoration proof")
+assertThat(gate23.begin(.enable, parked: true, generation: gen23, now: 10), "negative ACK begin")
+assertThat(gate23.push(bytes23("OK\r>"), generation: gen23, now: 10.1) == .waiting, "staged OK")
+assertThat(gate23.ack(generation: gen23, success: false, now: 10.2) == .failed, "negative ACK no setting proof")
+assertThat(gate23.begin(.restore, parked: true, generation: gen23, now: 11), "duplicate prompt test")
+assertThat(gate23.push(bytes23("OK\r>"), generation: gen23, now: 11.1) == .waiting, "H0 awaiting ACK")
+assertThat(gate23.push(bytes23(">"), generation: gen23, now: 11.2) == .failed, "second prompt rejected")
+assertThat(gate23.begin(.baseline, parked: true, generation: gen23, now: 12), "bounded baseline")
+assertThat(gate23.push([UInt8](repeating: 65, count: 257), generation: gen23, now: 12.1) == .failed, "overflow rejected")
+assertThat(gate23.begin(.baseline, parked: true, generation: gen23, now: 13), "no retry after disconnect")
+gate23.stop()
+assertThat(gate23.ack(generation: gen23, success: true, now: 13.1) == .failed, "disconnect cannot confirm")
+assertThat(ELMHeaderRequest.enable.rawValue == "AT H1\r" && ELMHeaderRequest.restore.rawValue == "AT H0\r" && ELMHeaderRequest.baseline.rawValue == "0100\r", "only three experimental typed commands")
+
+print("\(count) Swift math/CSV/OBD/ZIP/catalog/ECU/ECM/parked hold assertions passed (including header experiment)")

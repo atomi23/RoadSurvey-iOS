@@ -532,7 +532,7 @@ struct ECUProbeTrace {
             "conflictingResponses", "response_source_unknown", "ecu_source_mismatch", "response_source_changed",
             "response_rejected", "delivery_rejected", "unsupported_pids", "invalid_value", "vehicle_not_stationary", "parked_hold_expired", "parked_hold_not_stationary",
             "bluetooth_unavailable", "connection_failed", "disconnected", "profile_changed", "discovery_failed",
-            "profile_unverified", "connection_timeout", "scan_timeout"]
+            "profile_unverified", "connection_timeout", "scan_timeout", "header_test_failed", "header_test_timeout", "header_restore_expired"]
         guard code != "scan_requested", code != "not_requested", code != "adapter_ready", code != "ecu_verified" else { return }
         guard phase != .idle || failure == nil else { return }
         if failure != nil { return } // retain first causal terminal outcome until explicit ECU retry
@@ -600,5 +600,78 @@ struct OBDParkedHold {
     static func sampleAge(now: Double, last: Double?) -> Double? {
         guard let last = last, now.isFinite, last.isFinite, now >= last else { return nil }
         return now - last
+    }
+}
+
+// Experimental FD+ adapter-local display only. Manufacturer documents ELM AT compatibility;
+// specific FD+ firmware persistence/restoration is NOT established. No payload leaves this gate.
+// All baseline lines must be exact, header-free 0100 replies; differing bitmaps are never used.
+enum ELMHeaderRequest: String, Equatable {
+    case baseline = "0100\r"
+    case enable = "AT H1\r"
+    case restore = "AT H0\r"
+    var deadline: Double { self == .baseline ? 12 : 2 }
+}
+enum ELMHeaderResult: Equatable { case waiting, accepted(ELMHeaderRequest), failed }
+struct ELMHeaderGate {
+    private(set) var request: ELMHeaderRequest?
+    private var started: Double?
+    private var generation: UUID?
+    private var acknowledged = false
+    private var staged = false
+    private var bytes: [UInt8] = []
+    private var fragments = 0
+    var active: Bool { request != nil }
+    mutating func stop() { request = nil; started = nil; generation = nil; acknowledged = false; staged = false; bytes = []; fragments = 0 }
+    mutating func begin(_ command: ELMHeaderRequest, parked: Bool, generation: UUID, now: Double) -> Bool {
+        guard parked, !active, now.isFinite else { return false }
+        stop(); request = command; started = now; self.generation = generation; return true
+    }
+    private func valid(_ generation: UUID, now: Double) -> Bool {
+        guard let start = started, let request = request, self.generation == generation, now.isFinite,
+              now >= start, now - start < request.deadline else { return false }
+        return true
+    }
+    private mutating func fail() -> ELMHeaderResult { stop(); return .failed }
+    private mutating func finish() -> ELMHeaderResult {
+        guard acknowledged, staged, let command = request else { return .waiting }
+        stop(); return .accepted(command)
+    }
+    mutating func ack(generation: UUID, success: Bool, now: Double) -> ELMHeaderResult {
+        guard valid(generation, now: now), let start = started, now-start < 2, !acknowledged, success else { return fail() }
+        acknowledged = true; return finish()
+    }
+    mutating func push(_ fragment: [UInt8], generation: UUID, now: Double) -> ELMHeaderResult {
+        guard valid(generation, now: now), let command = request, fragments < 32,
+              !fragment.isEmpty, fragment.count <= 256 - bytes.count,
+              fragment.allSatisfy({ $0 == 9 || $0 == 10 || $0 == 13 || (32...126).contains($0) }) else { return fail() }
+        fragments += 1
+        if staged {
+            guard fragment.allSatisfy({ [UInt8(9),10,13,32].contains($0) }) else { return fail() }
+            bytes.append(contentsOf: fragment); return .waiting
+        }
+        bytes.append(contentsOf: fragment)
+        guard let prompt = bytes.firstIndex(of: 62) else { return .waiting }
+        guard bytes.dropFirst(prompt + 1).allSatisfy({ [UInt8(9),10,13,32].contains($0) }),
+              let body = String(bytes: bytes.prefix(prompt), encoding: .ascii) else { return fail() }
+        var lines = body.components(separatedBy: .newlines).map { $0.trimmingCharacters(in: .whitespacesAndNewlines).uppercased() }.filter { !$0.isEmpty }
+        let echo = command.rawValue.filter { $0 != " " && $0 != "\r" }
+        if lines.first?.filter({ $0 != " " && $0 != "\t" }) == echo { lines.removeFirst() }
+        if command == .baseline {
+            guard (2...8).contains(lines.count) else { return fail() }
+            var replies = Set<String>()
+            for line in lines {
+                let tokens = line.split(whereSeparator: { $0 == " " || $0 == "\t" })
+                guard tokens.count == 1 || (tokens.count == 6 && tokens.allSatisfy({ $0.count == 2 })) else { return fail() }
+                let compact = tokens.joined()
+                guard compact.count == 12, compact.hasPrefix("4100"),
+                      compact.utf8.allSatisfy({ (48...57).contains($0) || (65...70).contains($0) }) else { return fail() }
+                replies.insert(compact)
+            }
+            guard replies.count > 1 else { return fail() }
+        } else {
+            guard lines == ["OK"] else { return fail() }
+        }
+        staged = true; return finish()
     }
 }

@@ -33,9 +33,123 @@ final class OBDDiscovery: NSObject, ObservableObject, CBCentralManagerDelegate, 
     @Published private(set) var parkedHold = OBDParkedHold()
     @Published private(set) var lastReadingUptime: Double?
     private var confirmedSpeed = false
+    private var reportedCAN11 = false
+    private var selectedAdapterName: String?
+    private var headerGate = ELMHeaderGate()
+    private var headerBaselineProven = false
+    private var headerChangePossible = false
+    private var headerEnabled = false
+    private var headerRestorePending = false
+    @Published private(set) var headerNotice: String?
+
+    var canTryHeaderMode: Bool {
+        !surveyActive && !busy && !probing && !stationaryPassed && !headerChangePossible &&
+        profileReady && adapterReady && reportedCAN11 && readTarget == .verifiedPriusECM &&
+        ["vlinker fd-ios", "vlinker fd+"].contains(selectedAdapterName ?? "") &&
+        selected?.state == .connected && receiveCharacteristic?.isNotifying == true && sendCharacteristic != nil
+    }
+    var awaitingHeaderRestoration: Bool { headerRestorePending }
+    var canRestoreHeaderMode: Bool {
+        !surveyActive && !busy && !probing && !parkedHold.active &&
+        headerBaselineProven && headerEnabled && headerChangePossible && !headerGate.active &&
+        planner.pendingPID == nil && !deliveryGate.isActive && selected?.state == .connected &&
+        receiveCharacteristic?.isNotifying == true && sendCharacteristic != nil &&
+        latestSpeed == 0 && (OBDParkedHold.sampleAge(now: ProcessInfo.processInfo.systemUptime, last: lastReadingUptime) ?? .infinity) < OBDParkedHold.freshness
+    }
+    // Called only after explicit user confirmation with the vehicle parked.
+    func startExperimentalHeaderMode() {
+        guard canTryHeaderMode, targetSelection.lock(parked: true) else { return }
+        ecuTrace.beginECU()
+        timer?.cancel(); pollTimer?.invalidate(); pollTimer = nil
+        planner.stop(); parser.reset(); deliveryGate.stop()
+        latestSpeed = nil; latestRPM = nil; sampleCount = 0; lastReadingUptime = nil
+        responseSource = nil; diagnosticSummary = nil
+        headerBaselineProven = false; probing = true; busy = true; needed = []
+        status = "Experiment: Header-freie Konfliktantwort im Stand neu prüfen."
+        statusCode = "header_baseline"
+        sendHeaderRequest(.baseline)
+    }
+    func restoreHeaderMode() {
+        guard canRestoreHeaderMode else {
+            headerNotice = "Keine Rückstellung: aktueller Fahrzeugstillstand oder Transport nicht bestätigt. Keine neuen Adapterbefehle."
+            return
+        }
+        stationaryPassed = false; busy = true; headerRestorePending = true
+        planner.stop(); parser.reset(); deliveryGate.stop()
+        status = "Experiment: ursprüngliche Header-Anzeige im Stand zurückstellen."
+        statusCode = "header_restoring"
+        // Respect the prior prompt settle interval even after recent zero-speed proof.
+        let marker = generation
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in
+            guard let self = self, self.generation == marker, self.headerRestorePending, !self.surveyActive else { return }
+            self.sendHeaderRequest(.restore)
+        }
+    }
+    private func sendHeaderRequest(_ request: ELMHeaderRequest) {
+        guard !surveyActive, profileReady, adapterReady, !headerGate.active,
+              let selected = selected, selected.state == .connected,
+              let tx = sendCharacteristic, tx.uuid == Self.sendUUID, tx.service?.uuid == Self.serviceUUID,
+              ["vlinker fd-ios", "vlinker fd+"].contains(selectedAdapterName ?? ""), tx.properties.contains(.write), receiveCharacteristic?.isNotifying == true,
+              activeReadTarget == .verifiedPriusECM,
+              !deliveryGate.isActive, planner.pendingPID == nil else {
+            cancel(status: "Header-Test beendet: Transport nicht eindeutig.", code: "header_test_failed"); return
+        }
+        switch request {
+        case .baseline:
+            guard probing, reportedCAN11, !headerChangePossible, !headerBaselineProven else { return }
+        case .enable:
+            guard probing, reportedCAN11, headerBaselineProven, !headerChangePossible else { return }
+            // Even a missing ACK cannot prove that the local adapter setting stayed unchanged.
+            headerChangePossible = true
+            headerNotice = "Experiment: Header-Anzeige möglicherweise geändert. Nur im Stand zurückstellen; bei Trennung Zustand unbekannt."
+        case .restore:
+            guard headerRestorePending, headerBaselineProven, headerEnabled, headerChangePossible,
+                  latestSpeed == 0,
+                  (OBDParkedHold.sampleAge(now: ProcessInfo.processInfo.systemUptime, last: lastReadingUptime) ?? .infinity) < OBDParkedHold.freshness else {
+                cancel(status: "Header-Rückstellung nicht gestartet: aktueller Stillstand nicht bestätigt.", code: "header_restore_expired"); return
+            }
+        }
+        guard headerGate.begin(request, parked: true, generation: generation, now: ProcessInfo.processInfo.systemUptime) else {
+            cancel(status: "Header-Test beendet: Zustandsfehler.", code: "header_test_failed"); return
+        }
+        selected.writeValue(Data(request.rawValue.utf8), for: tx, type: .withResponse)
+        armTimeout(seconds: request.deadline, code: "header_test_timeout")
+    }
+    private func handleHeaderResult(_ result: ELMHeaderResult) {
+        switch result {
+        case .waiting: return
+        case .failed:
+            cancel(status: "Header-Test beendet: Antwort oder Schreibbestätigung nicht eindeutig.", code: "header_test_failed")
+        case .accepted(let request):
+            timer?.cancel(); timer = nil
+            trailingWhitespace.completed(now: ProcessInfo.processInfo.systemUptime)
+            switch request {
+            case .baseline:
+                headerBaselineProven = true
+                status = "Header-freier Konflikt bestätigt. Adapter-Anzeige experimentell aktivieren."
+                let marker = generation
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in
+                    guard let self = self, self.generation == marker, self.probing, self.headerBaselineProven else { return }
+                    self.sendHeaderRequest(.enable)
+                }
+            case .enable:
+                headerEnabled = true
+                headerNotice = "Experiment: Adapter hat H1 bestätigt. ECU 7E8 muss jetzt vollständig geprüft werden. Rückstellung nach Fahrt nur im Stand."
+                let marker = generation
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in
+                    guard let self = self, self.generation == marker, self.probing, self.headerEnabled else { return }
+                    self.startPolling()
+                }
+            case .restore:
+                headerChangePossible = false
+                headerNotice = "Adapter hat H0 bestätigt. FD+-Firmwarezustand nach Trennung nicht physisch überprüft."
+                cancel(status: "Header-Rückstellung bestätigt. OBD getrennt.", code: "not_requested")
+            }
+        }
+    }
 
     var canStartParkedHold: Bool {
-        stationaryPassed && !surveyActive && !probing && !busy && !parkedHold.active &&
+        stationaryPassed && !headerRestorePending && !surveyActive && !probing && !busy && !parkedHold.active &&
         profileReady && adapterReady && ecuProtocolVerified && confirmedSpeed &&
         responseSource == .can11(0x7E8) && selected?.state == .connected &&
         receiveCharacteristic?.isNotifying == true && sendCharacteristic != nil
@@ -82,7 +196,7 @@ final class OBDDiscovery: NSObject, ObservableObject, CBCentralManagerDelegate, 
     private var activeReadTarget: ELMResponsePolicy? { targetSelection.active }
 
     func setReadTarget(_ target: ELMResponsePolicy) {
-        guard !surveyActive, !busy, !probing, !stationaryPassed else { return }
+        guard !surveyActive, !busy, !probing, !stationaryPassed, !headerRestorePending else { return }
         targetSelection.choose(target, parked: true)
     }
     private var trailingWhitespace = ELMTrailingWhitespaceGate()
@@ -126,6 +240,7 @@ final class OBDDiscovery: NSObject, ObservableObject, CBCentralManagerDelegate, 
         timer?.cancel(); generation = UUID()
         central.stopScan(); scanRequested = false
         selected = peripheral
+        selectedAdapterName = candidates.first(where: { $0.id == id })?.name.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         pendingServices = []; services = []
         status = "Verbinde ausgewählten Adapter …"
         statusCode = "connecting"; busy = true
@@ -186,6 +301,7 @@ final class OBDDiscovery: NSObject, ObservableObject, CBCentralManagerDelegate, 
             guard kind != .unsupported else {
                 cancel(status: "Adapter meldet anderes Protokoll; keine ECU-Abfrage.", code: "adapter_protocol_hold", includeDiagnostic: true); return
             }
+            reportedCAN11 = kind == .fixedCAN11 || kind == .automaticCAN11
             adapterReady = true; ecuTrace.mark(.adapterReady)
             status = "Adapter bereit - ECU im Stand separat verbinden (60 s Zeitfenster)."
             statusCode = "adapter_ready"
@@ -194,7 +310,7 @@ final class OBDDiscovery: NSObject, ObservableObject, CBCentralManagerDelegate, 
     }
     func stationaryTest() {
         guard !surveyActive else { return }
-        guard !busy, profileReady, adapterReady, !stationaryPassed,
+        guard !busy, profileReady, adapterReady, !stationaryPassed, !headerRestorePending,
               let selected = selected, selected.state == .connected,
               let rx = receiveCharacteristic, sendCharacteristic != nil else {
             // Previously silent: the UI could remain at "Adapter bereit" although
@@ -224,7 +340,7 @@ final class OBDDiscovery: NSObject, ObservableObject, CBCentralManagerDelegate, 
 
     func beginSurvey() -> String {
         let code = statusCode
-        if stationaryPassed, profileReady, adapterReady, ecuProtocolVerified, activeReadTarget != nil, let peripheral = selected, peripheral.state == .connected,
+        if stationaryPassed, !headerRestorePending, profileReady, adapterReady, ecuProtocolVerified, activeReadTarget != nil, let peripheral = selected, peripheral.state == .connected,
            receiveCharacteristic?.isNotifying == true, sendCharacteristic != nil, !probing {
             timer?.cancel()
             surveyActive = true
@@ -252,6 +368,18 @@ final class OBDDiscovery: NSObject, ObservableObject, CBCentralManagerDelegate, 
     }
     func endSurvey() {
         surveyActive = false
+        if headerEnabled, headerChangePossible, headerBaselineProven,
+           !probing, !busy, !headerGate.active, planner.pendingPID == nil, !deliveryGate.isActive,
+           selected?.state == .connected, latestSpeed == 0,
+           (OBDParkedHold.sampleAge(now: ProcessInfo.processInfo.systemUptime, last: lastReadingUptime) ?? .infinity) < OBDParkedHold.freshness {
+            // No traffic after recording. Only explicit parked restoration may send H0.
+            pollTimer?.invalidate(); pollTimer = nil; planner.stop(); parser.reset(); deliveryGate.stop()
+            parkedHold.stop(); stationaryPassed = false; headerRestorePending = true
+            status = "Aufnahme beendet. Nur im Stand Header-Anzeige zurückstellen."
+            statusCode = "header_restore_pending"
+            armTimeout(seconds: OBDParkedHold.freshness, code: "header_restore_expired")
+            return
+        }
         cancel(status: "OBD aus", code: "not_requested")
         services = []; latestSpeed = nil; latestRPM = nil
     }
@@ -291,6 +419,11 @@ final class OBDDiscovery: NSObject, ObservableObject, CBCentralManagerDelegate, 
             linkEnd = .applicationDisconnect
         } else { linkEnd = .noConnection }
         ecuTrace.end(code: code, link: linkEnd)
+        if headerChangePossible {
+            headerNotice = "Header-Anzeige nach Abbruch/Trennung unbekannt. Keine Rückstellung behauptet. Adapter ggf. im Stand separat prüfen."
+        }
+        headerGate.stop(); headerBaselineProven = false; headerChangePossible = false
+        headerEnabled = false; headerRestorePending = false; reportedCAN11 = false; selectedAdapterName = nil
         trailingWhitespace.reset()
         generation = UUID(); timer?.cancel(); timer = nil
         pollTimer?.invalidate(); pollTimer = nil
@@ -463,7 +596,7 @@ final class OBDDiscovery: NSObject, ObservableObject, CBCentralManagerDelegate, 
         }
     }
     func peripheral(_ peripheral: CBPeripheral, didUpdateNotificationStateFor characteristic: CBCharacteristic, error: Error?) {
-        guard peripheral === selected, characteristic === receiveCharacteristic, probing || surveyActive || adapterChecking || parkedHold.active else { return }
+        guard peripheral === selected, characteristic === receiveCharacteristic, probing || surveyActive || adapterChecking || parkedHold.active || headerGate.active || headerRestorePending else { return }
         guard error == nil, characteristic.isNotifying else {
             cancel(status: "OBD-Empfang nicht verfügbar.", code: "notify_failed"); return
         }
@@ -471,7 +604,10 @@ final class OBDDiscovery: NSObject, ObservableObject, CBCentralManagerDelegate, 
         else if probing && pollTimer == nil { startPolling() }
     }
     func peripheral(_ peripheral: CBPeripheral, didWriteValueFor characteristic: CBCharacteristic, error: Error?) {
-        guard peripheral === selected, characteristic === sendCharacteristic, probing || surveyActive || adapterChecking || parkedHold.active else { return }
+        guard peripheral === selected, characteristic === sendCharacteristic, probing || surveyActive || adapterChecking || parkedHold.active || headerGate.active || headerRestorePending else { return }
+        if headerGate.active {
+            handleHeaderResult(headerGate.ack(generation: generation, success: error == nil, now: ProcessInfo.processInfo.systemUptime)); return
+        }
         if adapterChecking { handleAdapter(adapterProbe.ack(success: error == nil, now: ProcessInfo.processInfo.systemUptime)); return }
         let result = deliveryGate.ack(generation: generation, success: error == nil,
                                       now: ProcessInfo.processInfo.systemUptime)
@@ -490,7 +626,11 @@ final class OBDDiscovery: NSObject, ObservableObject, CBCentralManagerDelegate, 
     func peripheral(_ peripheral: CBPeripheral, didUpdateValueFor characteristic: CBCharacteristic, error: Error?) {
         let receivedUptime = ProcessInfo.processInfo.systemUptime
         let receivedEpoch = Date().timeIntervalSince1970
-        guard peripheral === selected, characteristic === receiveCharacteristic, probing || surveyActive || adapterChecking || parkedHold.active else { return }
+        guard peripheral === selected, characteristic === receiveCharacteristic, probing || surveyActive || adapterChecking || parkedHold.active || headerGate.active || headerRestorePending else { return }
+        if headerGate.active {
+            guard error == nil, let value = characteristic.value else { handleHeaderResult(.failed); return }
+            handleHeaderResult(headerGate.push(Array(value), generation: generation, now: receivedUptime)); return
+        }
         if error == nil, let value = characteristic.value, planner.pendingPID == nil,
            (!adapterChecking || !adapterSent),
            trailingWhitespace.consume(Array(value), now: receivedUptime) { return }
@@ -512,6 +652,9 @@ final class OBDDiscovery: NSObject, ObservableObject, CBCentralManagerDelegate, 
         case .payload(let payload):
             trailingWhitespace.completed(now: receivedUptime)
             guard let source = parser.source else { cancel(status: "OBD-Quellenformat nicht bestätigt.", code: "response_source_unknown"); return }
+            guard !headerEnabled || source == .can11(0x7E8) else {
+                cancel(status: "Header-Test beendet: 7E8 nicht bestätigt.", code: "ecu_source_mismatch"); return
+            }
             guard source == .can11(0x7E8) || source == .headerFree else {
                 diagnosticSummary = parser.lastDiagnostic.map { $0.summary + ";sourceProfileMismatch=1" }
                 cancel(status: "ECU-Quelle passt nicht zum Prius-Profil.", code: "ecu_source_mismatch", includeDiagnostic: true); return
