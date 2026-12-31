@@ -138,7 +138,7 @@ final class OnePhotoPosition: NSObject, ObservableObject, CLLocationManagerDeleg
         let marker = attempt
         DispatchQueue.main.asyncAfter(deadline: .now() + 25) { [weak self] in
             guard let self = self, self.requested, self.attempt == marker else { return }
-            self.cancel(); self.message = "GPS-Zeitlimit. Manuelle Eingabe moeglich."
+            self.cancel(); self.message = "GPS-Zeitlimit. Manuelle Eingabe möglich."
         }
         message = "Einmaliger Standort wird ermittelt."
         if manager.authorizationStatus == .notDetermined { manager.requestWhenInUseAuthorization() }
@@ -149,7 +149,7 @@ final class OnePhotoPosition: NSObject, ObservableObject, CLLocationManagerDeleg
         switch manager.authorizationStatus {
         case .authorizedWhenInUse, .authorizedAlways:
             if !started { started = true; manager.requestLocation() }
-        case .denied, .restricted: requested = false; message = "Standort nicht erlaubt. Manuelle Eingabe moeglich."
+        case .denied, .restricted: requested = false; message = "Standort nicht erlaubt. Manuelle Eingabe möglich."
         default: break
         }
     }
@@ -159,14 +159,14 @@ final class OnePhotoPosition: NSObject, ObservableObject, CLLocationManagerDeleg
         guard requested else { return }
         cancel()
         guard let loc = locations.last, loc.horizontalAccuracy >= 0, abs(loc.timestamp.timeIntervalSinceNow) <= 30 else {
-            message = "Kein aktueller Standort. Manuelle Eingabe moeglich."; return
+            message = "Kein aktueller Standort. Manuelle Eingabe möglich."; return
         }
         let value = PhotoPoint(lat: loc.coordinate.latitude, lon: loc.coordinate.longitude, accuracy_m: loc.horizontalAccuracy)
-        guard value.valid else { message = "Standort ungueltig."; return }
-        point = value; message = "Einmaliger Standort erfasst, noch nicht uebertragen."
+        guard value.valid else { message = "Standort ungültig."; return }
+        point = value; message = "Einmaliger Standort erfasst, noch nicht übertragen."
     }
     func locationManager(_ manager: CLLocationManager, didFailWithError error: Error) {
-        cancel(); message = "Standort nicht verfuegbar. Manuelle Eingabe moeglich."
+        cancel(); message = "Standort nicht verfügbar. Manuelle Eingabe möglich."
     }
 }
 private struct PhotoCamera: UIViewControllerRepresentable {
@@ -193,8 +193,6 @@ private struct PhotoCamera: UIViewControllerRepresentable {
     @StateObject private var queue = PhotoQueue()
     @StateObject private var position = OnePhotoPosition()
     @AppStorage("photoSurveyHTTPSHost") private var savedHost = ""
-    @State private var host = ""
-    @State private var token = ""
     @State private var selection: PhotosPickerItem?
     @State private var camera = false
     @State private var photo: Data?
@@ -214,47 +212,39 @@ private struct PhotoCamera: UIViewControllerRepresentable {
     @State private var status = ""
     @State private var generation = UUID()
     @State private var step = 0
-    private var endpoint: URL? { try? PhotoSubmission.endpoint(host) }
+    @State private var showQueue = false
+    @State private var showDetails = false
+    @State private var editPosition = false
+    private var endpoint: URL? { try? PhotoSubmission.endpoint(savedHost) }
+    private var configured: Bool { endpoint.flatMap { PhotoTokenStore.get($0) } != nil }
     var body: some View {
         NavigationStack {
             Form {
                 if step == 0 {
-                Section("Privater Einladungszugang") {
-                    TextField("https://server.example/asphalt-survey/", text: $host).keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled(true)
-                    Button("HTTPS-Serveradresse lokal merken") {
-                        guard endpoint != nil else { status = PhotoSurveyError.invalidEndpoint.localizedDescription; return }
-                        savedHost = host.trimmingCharacters(in: .whitespacesAndNewlines); status = "Serveradresse gemerkt."
-                    }
-                    SecureField("Einladungsschluessel", text: $token).textInputAutocapitalization(.never).autocorrectionDisabled(true)
-                    Button("Schluessel lokal speichern") {
-                        do {
-                            guard let ep = endpoint else { throw PhotoSurveyError.invalidEndpoint }
-                            try PhotoTokenStore.save(token, endpoint: ep); savedHost = host.trimmingCharacters(in: .whitespacesAndNewlines); token = ""; status = "Einladung lokal im Schluesselbund gespeichert."
-                        } catch { status = error.localizedDescription }
-                    }
-                    Button("Schluessel fuer diesen Server entfernen", role: .destructive) {
-                        if let ep = endpoint { PhotoTokenStore.remove(ep) }; token = ""; status = "Einladung entfernt."
-                    }
+                Section {
+                    Label(configured ? "Projektzugang bereit" : "Einladung fehlt", systemImage: configured ? "lock.shield" : "lock")
+                        .foregroundStyle(configured ? Color.teal : Color.orange)
+                    if !configured { Text("Öffne deinen persönlichen Einladungslink, um den Projektzugang automatisch einzurichten.").font(.footnote).foregroundStyle(.secondary) }
                 }
-                Section("Gefuehrte Fotomeldung") {
-                    Text("Der Assistent erfasst auf Wunsch einmalig GPS, dann Kategorie, Foto und genaue Angaben. Die Messfahrt bleibt unabhaengig.")
+                Section("Neue Meldung") {
+                    Text("Foto aufnehmen, Standort bestätigen und freigeben.").foregroundStyle(.secondary)
                     Button("Neue Fotomeldung starten (einmaliges GPS)") {
                         step = 1; locationConsent = true; position.request()
-                    }
-                    Button("Neue Fotomeldung ohne GPS starten") { step = 1; locationConsent = false }
+                    }.buttonStyle(.borderedProminent).tint(.teal).disabled(!configured)
+                    Button("Neue Fotomeldung ohne GPS starten") { step = 1; locationConsent = false }.disabled(!configured)
                 }
                 }
-                if step > 0 { Section { Text("Schritt " + String(step) + " von 3").font(.headline) } }
+                if step > 0 { Section { VStack(alignment: .leading, spacing: 7) { Text("Schritt " + String(step) + " von 3").font(.headline); ProgressView(value: Double(step), total: 3).tint(.teal) } } }
                 if step == 1 {
                 Section("1. Motiv und Foto") {
-                    PhotosPicker(selection: $selection, matching: .images) { Label("Foto auswaehlen", systemImage: "photo") }
+                    PhotosPicker(selection: $selection, matching: .images) { Label("Foto auswählen", systemImage: "photo") }
                     if UIImagePickerController.isSourceTypeAvailable(.camera) { Button("Foto aufnehmen") { camera = true } }
                     if let data = photo, let image = UIImage(data: data) {
                         Image(uiImage: image).resizable().scaledToFit()
-                        Text("Vorschau des tatsaechlich zu sendenden JPEG. EXIF/GPS des Originals wird nicht uebernommen.").font(.caption)
+                        Text("Vorschau des tatsächlich zu sendenden JPEG. EXIF/GPS des Originals wird nicht übernommen.").font(.caption)
                         Button("Foto entfernen", role: .destructive) { photo = nil; consent = false; privacyConfirmed = false }
                     }
-                    Text("Empfohlen: eine Uebersicht / Front, danach Seitenansicht oder ein sichtbares Detail. Nur oeffentlich sichtbare Motive ohne Personen und Kennzeichen.")
+                    Text("Empfohlen: eine Übersicht / Front, danach Seitenansicht oder ein sichtbares Detail. Nur öffentlich sichtbare Motive ohne Personen und Kennzeichen.")
                         .font(.caption)
                     Picker("Kategorie", selection: $category) { ForEach(PhotoCategory.allCases) { Text($0.title).tag($0) } }
                     Picker("Aufnahmeart", selection: $shot) { ForEach(PhotoShot.allCases) { Text($0.title).tag($0) } }
@@ -263,21 +253,26 @@ private struct PhotoCamera: UIViewControllerRepresentable {
                 }
                 if step == 2 {
                 Section("2. Position und Details") {
-                    TextField("Kachel-ID (optional, z.B. cell-267)", text: $cell).textInputAutocapitalization(.never).autocorrectionDisabled(true)
-                    TextField("Gebaeude-ID (optional, nur bestaetigte ID)", text: $building).textInputAutocapitalization(.never).autocorrectionDisabled(true)
-                    TextField("Kommentar (optional, max. 500 Zeichen)", text: $comment, axis: .vertical)
-                    TextField("Blickrichtung Grad (optional, 0=N, 90=O)", text: $bearing).keyboardType(.numbersAndPunctuation)
+                    TextField("Kommentar (optional)", text: $comment, axis: .vertical)
+                    DisclosureGroup("Weitere Details (optional)", isExpanded: $showDetails) {
+                        TextField("Kachel-ID (z. B. cell-267)", text: $cell).textInputAutocapitalization(.never).autocorrectionDisabled(true)
+                        TextField("Gebäude-ID (nur bestätigt)", text: $building).textInputAutocapitalization(.never).autocorrectionDisabled(true)
+                        TextField("Blickrichtung in Grad (0=N, 90=O)", text: $bearing).keyboardType(.numbersAndPunctuation)
+                    }
                     Toggle("Position bewusst mitsenden", isOn: $locationConsent)
                     if locationConsent {
                         Button("Einmaligen aktuellen Standort ermitteln") { position.request() }
                         if !position.message.isEmpty { Text(position.message).font(.caption) }
-                        TextField("Breitengrad", text: $latitude).keyboardType(.numbersAndPunctuation)
-                        TextField("Laengengrad", text: $longitude).keyboardType(.numbersAndPunctuation)
+                        if !latitude.isEmpty && !longitude.isEmpty { Text(latitude + ", " + longitude).font(.caption.monospaced()) }
                         if let accuracy = accuracy { Text("GPS-Genauigkeit: " + accuracy.formatted(.number.precision(.fractionLength(1))) + " m").font(.caption) }
+                        DisclosureGroup("Position bearbeiten", isExpanded: $editPosition) {
+                            TextField("Breitengrad", text: $latitude).keyboardType(.numbersAndPunctuation)
+                            TextField("Längengrad", text: $longitude).keyboardType(.numbersAndPunctuation)
+                        }
                     }
-                    if locationConsent, let a = accuracy, a > 25 { Text("GPS ist ungenau. Position bitte anhand der tatsaechlichen Stelle bestaetigen oder manuell korrigieren.").foregroundStyle(.orange) }
+                    if locationConsent, let a = accuracy, a > 25 { Text("GPS ist ungenau. Position bitte anhand der tatsächlichen Stelle bestätigen oder manuell korrigieren.").foregroundStyle(.orange) }
                     Button("Weiter: Vorschau und Freigabe") { position.cancel(); consent = false; step = 3 }
-                    Button("Zurueck zum Foto") { step = 1 }
+                    Button("Zurück zum Foto") { step = 1 }
                 }
                 }
                 if step == 3 {
@@ -285,29 +280,29 @@ private struct PhotoCamera: UIViewControllerRepresentable {
                     if let data = photo, let image = UIImage(data: data) { Image(uiImage: image).resizable().scaledToFit() }
                     Text(category.title + " / " + shot.title)
                     if !bearing.isEmpty { Text("Blickrichtung: " + bearing + " Grad") }
-                    if !cell.isEmpty { Text("Kachel: " + cell) }; if !building.isEmpty { Text("Gebaeude: " + building) }
+                    if !cell.isEmpty { Text("Kachel: " + cell) }; if !building.isEmpty { Text("Gebäude: " + building) }
                     if !comment.isEmpty { Text(comment) }
                     Text(locationConsent ? "Position: " + latitude + ", " + longitude : "Keine Position im Upload")
                     if locationConsent, let a = accuracy { Text("GPS-Genauigkeit: " + a.formatted(.number.precision(.fractionLength(1))) + " m") }
-                    Text("Ziel: " + (endpoint?.absoluteString ?? "Kein gueltiger HTTPS-Server"))
-                    Text("Neue JPEG-Pixel ohne Original-Metadaten. Keine automatische Uebertragung.") .font(.caption)
-                    Toggle("Keine erkennbaren Personen, Kennzeichen oder privaten Innenraeume sichtbar.", isOn: $privacyConfirmed)
-                    Toggle("Ich bestaetige dieses Foto und die gezeigten Angaben fuer den privaten Projektserver.", isOn: $consent)
-                    Button("Bestaetigte Einreichung lokal vormerken") { enqueue(sendNow: false) }
+                    Label("Privater Projektserver", systemImage: "lock.shield").font(.caption).foregroundStyle(.secondary)
+                    Text("Neue JPEG-Pixel ohne Original-Metadaten. Keine automatische Übertragung.") .font(.caption)
+                    Toggle("Keine erkennbaren Personen, Kennzeichen oder privaten Innenräume sichtbar.", isOn: $privacyConfirmed)
+                    Toggle("Ich bestätige dieses Foto und die gezeigten Angaben für den privaten Projektserver.", isOn: $consent)
+                    Button("Foto freigeben & hochladen") { enqueue(sendNow: true) }.buttonStyle(.borderedProminent).tint(.teal)
                         .disabled(photo == nil || !consent || !privacyConfirmed || uploading || queue.loadFailed)
-                    Button("Bestaetigtes Foto jetzt direkt hochladen") { enqueue(sendNow: true) }
+                    Button("Für später lokal speichern") { enqueue(sendNow: false) }
                         .disabled(photo == nil || !consent || !privacyConfirmed || uploading || queue.loadFailed)
                 }
-                    if step == 3 { Button("Zurueck zu Position und Details") { consent = false; step = 2 } }
+                    if step == 3 { Button("Zurück zu Position und Details") { consent = false; step = 2 } }
                 }
                 if step == 0 {
-                Section("Lokale Warteschlange (kein automatischer Upload)") {
-                    if queue.loadFailed { Text("Lokale Warteschlange nicht lesbar. Keine automatische Ueberschreibung.").foregroundStyle(.red) }
+                Section {
+                    DisclosureGroup("Ausstehende Fotos (" + String(queue.pending.count) + ")", isExpanded: $showQueue) {
+                    if queue.loadFailed { Text("Lokale Warteschlange nicht lesbar. Keine automatische Überschreibung.").foregroundStyle(.red) }
                     if queue.pending.isEmpty { Text("Keine ausstehenden Fotos.") }
                     ForEach(queue.pending) { item in
                         VStack(alignment: .leading) {
-                            Text(item.category.title + " ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â· " + item.created.formatted(date: .abbreviated, time: .shortened))
-                            Text(item.endpoint.host ?? "").font(.caption)
+                            Text(item.category.title + " · " + item.created.formatted(date: .abbreviated, time: .shortened))
                             Button("Jetzt bewusst hochladen / erneut versuchen") { send(item) }.disabled(uploading || queue.loadFailed)
                             Button("Lokale Einreichung verwerfen", role: .destructive) {
                                 do { try queue.remove(item.id); status = "Lokale Einreichung entfernt." }
@@ -315,14 +310,16 @@ private struct PhotoCamera: UIViewControllerRepresentable {
                             }.disabled(uploading || queue.loadFailed)
                         }
                     }
+                    }
                 }
                 }
                 if step > 0 { Button("Meldung abbrechen", role: .destructive) { resetDraft(); step = 0 } }
                 if !status.isEmpty { Section("Status") { Text(status) } }
             }
             .disabled(uploading)
-            .navigationTitle("Foto- & Detailmeldungen")
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Schliessen") { dismiss() }.disabled(uploading) } }
+            .navigationTitle("Foto & Details")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Übersicht") { dismiss() }.disabled(uploading) } }
             .interactiveDismissDisabled(uploading)
             .sheet(isPresented: $camera) { PhotoCamera { data in camera = false; if let data = data { installPhoto(data) } } }
             .onChange(of: selection) { item in
@@ -343,7 +340,6 @@ private struct PhotoCamera: UIViewControllerRepresentable {
             .onChange(of: latitude) { value in if Double(value) != position.point?.lat { accuracy = nil }; consent = false }
             .onChange(of: longitude) { value in if Double(value) != position.point?.lon { accuracy = nil }; consent = false }
             .onChange(of: locationConsent) { enabled in consent = false; if !enabled { position.cancel() } }
-            .onAppear { if host.isEmpty { host = savedHost } }
             .onDisappear { position.cancel() }
             .onChange(of: category) { _ in consent = false }
             .onChange(of: shot) { _ in consent = false }
@@ -351,7 +347,7 @@ private struct PhotoCamera: UIViewControllerRepresentable {
             .onChange(of: cell) { _ in consent = false }
             .onChange(of: building) { _ in consent = false }
             .onChange(of: comment) { _ in consent = false }
-            .onChange(of: host) { _ in consent = false }
+            .onChange(of: savedHost) { _ in consent = false; if step > 0 { resetDraft(); step = 0 } }
         }
     }
     private func installPhoto(_ data: Data) {
@@ -361,7 +357,7 @@ private struct PhotoCamera: UIViewControllerRepresentable {
     }
     private func resetDraft() {
         position.cancel(); generation = UUID(); photo = nil; consent = false; privacyConfirmed = false; locationConsent = false
-        latitude = ""; longitude = ""; accuracy = nil; cell = ""; building = ""; comment = ""; bearing = ""; shot = .overview; selection = nil
+        latitude = ""; longitude = ""; accuracy = nil; cell = ""; building = ""; comment = ""; bearing = ""; shot = .overview; selection = nil; showDetails = false; editPosition = false
     }
     private func enqueue(sendNow: Bool) {
         do {
@@ -379,20 +375,20 @@ private struct PhotoCamera: UIViewControllerRepresentable {
             let pending = try PendingPhoto.make(submission, endpoint: ep)
             try queue.enqueue(pending)
             resetDraft(); step = 0
-            status = "Einreichung lokal gespeichert. Zum direkten Upload den Eintrag bewusst auswaehlen."
+            status = "Einreichung lokal gespeichert. Zum direkten Upload den Eintrag bewusst auswählen."
             if sendNow { send(pending) }
         } catch { status = error.localizedDescription }
     }
     private func send(_ item: PendingPhoto) {
-        guard !uploading, let token = PhotoTokenStore.get(item.endpoint) else { status = "Einladung fuer diesen Server fehlt."; return }
+        guard !uploading, let token = PhotoTokenStore.get(item.endpoint) else { status = "Einladung für diesen Server fehlt."; return }
         uploading = true
         Task {
             defer { uploading = false }
             do {
                 try await PhotoUpload.send(item, token: token)
-                do { try queue.remove(item.id); status = "Server hat die Einreichung eindeutig bestaetigt (Quarantaene zur Pruefung)." }
+                do { try queue.remove(item.id); status = "Server hat die Einreichung eindeutig bestätigt (Quarantaene zur Pruefung)." }
                 catch { status = "Serverbestaetigung erhalten; lokale Warteschlange konnte nicht aktualisiert werden. Wiederholung nutzt dieselbe ID." }
-            } catch { status = "Upload nicht bestaetigt. Einreichung bleibt lokal. " + (error as? PhotoSurveyError ?? .transport).localizedDescription }
+            } catch { status = "Upload nicht bestätigt. Einreichung bleibt lokal. " + (error as? PhotoSurveyError ?? .transport).localizedDescription }
         }
     }
 }

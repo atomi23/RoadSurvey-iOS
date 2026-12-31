@@ -5,15 +5,15 @@ enum PhotoSurveyError: Error, LocalizedError {
     case invalidEndpoint, invalidToken, invalidPhoto, invalidMetadata, consentRequired, queueFull, invalidAck, unauthorized, transport, duplicateConflict
     var errorDescription: String? {
         switch self {
-        case .invalidEndpoint: return "Nur eine gueltige HTTPS-Serveradresse ohne Zugangsdaten, Query oder Fragment ist erlaubt."
-        case .invalidToken: return "Der Einladungsschluessel fehlt oder ist ungueltig."
-        case .invalidPhoto: return "Foto ungueltig oder zu gross."
+        case .invalidEndpoint: return "Nur eine gültige HTTPS-Serveradresse ohne Zugangsdaten, Query oder Fragment ist erlaubt."
+        case .invalidToken: return "Der Einladungsschluessel fehlt oder ist ungültig."
+        case .invalidPhoto: return "Foto ungültig oder zu groß."
         case .invalidMetadata: return "Bitte Angaben und Koordinaten korrigieren."
-        case .consentRequired: return "Bitte Foto, Angaben und Datenschutz bewusst bestaetigen."
+        case .consentRequired: return "Bitte Foto, Angaben und Datenschutz bewusst bestätigen."
         case .queueFull: return "Warteschlange voll (maximal 10 Fotos)."
-        case .invalidAck: return "Keine eindeutige Serverbestaetigung. Foto bleibt lokal."
+        case .invalidAck: return "Keine eindeutige Serverbestätigung. Foto bleibt lokal."
         case .unauthorized: return "Einladungsschluessel nicht akzeptiert."
-        case .transport: return "Upload nicht bestaetigt. Foto bleibt lokal; erneut versuchen ist moeglich."
+        case .transport: return "Upload nicht bestätigt. Foto bleibt lokal; erneut versuchen ist möglich."
         case .duplicateConflict: return "Server meldet einen Konflikt. Foto bleibt lokal."
         }
     }
@@ -24,12 +24,12 @@ enum PhotoCategory: String, Codable, CaseIterable, Identifiable {
     var id: String { rawValue }
     var title: String {
         switch self {
-        case .facade: return "Fassade / Gebaeude"
-        case .road: return "Strasse"
+        case .facade: return "Fassade / Gebäude"
+        case .road: return "Straße"
         case .sidewalk: return "Gehweg"
         case .vegetation: return "Vegetation"
         case .water: return "Wasser"
-        case .sign: return "Schild / Strassenmobiliar"
+        case .sign: return "Schild / Straßenmobiliar"
         case .other: return "Sonstiges"
         }
     }
@@ -39,7 +39,7 @@ enum PhotoShot: String, Codable, CaseIterable, Identifiable {
     var id: String { rawValue }
     var title: String {
         switch self {
-        case .overview: return "Uebersicht"
+        case .overview: return "Übersicht"
         case .front: return "Frontansicht"
         case .side: return "Seitenansicht"
         case .detail: return "Material / Detail"
@@ -202,5 +202,71 @@ enum PhotoJPEG {
             }
         }
         throw PhotoSurveyError.invalidPhoto
+    }
+}
+
+/// A private enrollment link is a secret-bearing local message, not a network request.
+/// It never changes an existing endpoint silently; the UI confirms before Keychain storage.
+struct PhotoEnrollment {
+    let base: String
+    let token: String
+    let endpoint: URL
+    static func parse(_ url: URL) throws -> Self {
+        guard url.absoluteString.utf8.count <= 2048,
+              let c = URLComponents(url: url, resolvingAgainstBaseURL: false),
+              c.scheme?.lowercased() == "asphalt-survey", c.host == "enroll",
+              c.user == nil, c.password == nil, c.port == nil,
+              c.path.isEmpty, c.query == nil,
+              let fragment = c.percentEncodedFragment,
+              let fields = URLComponents(string: "https://local.invalid/?" + fragment)?.queryItems,
+              fields.count == 2, Set(fields.map(\.name)) == Set(["endpoint", "token"]),
+              let base = fields.first(where: { $0.name == "endpoint" })?.value,
+              let token = fields.first(where: { $0.name == "token" })?.value,
+              PhotoSubmission.tokenValid(token)
+        else { throw PhotoSurveyError.invalidToken }
+        let endpoint = try PhotoSubmission.endpoint(base)
+        return Self(base: base, token: token, endpoint: endpoint)
+    }
+}
+
+struct DriveContract {
+    static let maxZIP = 64 * 1024 * 1024
+    static func endpoint(_ base: String) throws -> URL {
+        let photo = try PhotoSubmission.endpoint(base)
+        return photo.deletingLastPathComponent().appendingPathComponent("drives")
+    }
+    static func canCleanup(durableReceipt: Bool, requested: Bool, appOwned: Bool, id: String, filename: String, expectedSHA: String, actualSHA: String) -> Bool {
+        durableReceipt && requested && appOwned && expectedSHA.count == 64 &&
+        expectedSHA.utf8.allSatisfy { (48...57).contains($0) || (97...102).contains($0) } &&
+        expectedSHA == actualSHA && recordingID(filename: filename, originalSHA: expectedSHA) == id
+    }
+    static func recordingID(filename: String, originalSHA: String) -> String {
+        var b = Array(SHA256.hash(data: Data((filename + "\n" + originalSHA).utf8)).prefix(16))
+        b[6] = (b[6] & 0x0f) | 0x50
+        b[8] = (b[8] & 0x3f) | 0x80
+        return UUID(uuid: (b[0],b[1],b[2],b[3],b[4],b[5],b[6],b[7],b[8],b[9],b[10],b[11],b[12],b[13],b[14],b[15])).uuidString.lowercased()
+    }
+    static func request(base: String, token: String, id: String, sha: String, bytes: Int) throws -> URLRequest {
+        guard PhotoSubmission.tokenValid(token), UUID(uuidString: id)?.uuidString.lowercased() == id,
+              sha.count == 64, sha.utf8.allSatisfy({ (48...57).contains($0) || (97...102).contains($0) }),
+              bytes > 0, bytes <= maxZIP else { throw PhotoSurveyError.invalidMetadata }
+        var request = URLRequest(url: try endpoint(base))
+        request.httpMethod = "POST"; request.timeoutInterval = 180
+        request.setValue("application/zip", forHTTPHeaderField: "Content-Type")
+        request.setValue("application/json", forHTTPHeaderField: "Accept")
+        request.setValue("Bearer " + token, forHTTPHeaderField: "Authorization")
+        request.setValue(id, forHTTPHeaderField: "X-Survey-Recording-Id")
+        request.setValue(sha, forHTTPHeaderField: "X-Survey-SHA256")
+        request.setValue(String(bytes), forHTTPHeaderField: "Content-Length")
+        return request
+    }
+    struct Ack: Decodable { let recording_id: String; let status: String; let sha256: String }
+    static func verify(_ data: Data, httpStatus: Int, id: String, sha: String) throws {
+        if httpStatus == 401 || httpStatus == 403 { throw PhotoSurveyError.unauthorized }
+        if httpStatus == 409 { throw PhotoSurveyError.duplicateConflict }
+        guard data.count <= 65536, httpStatus == 200 || httpStatus == 201,
+              let ack = try? JSONDecoder().decode(Ack.self, from: data),
+              ack.recording_id == id, ack.sha256 == sha,
+              (ack.status == "quarantined" || (httpStatus == 200 && ack.status == "archived")) else { throw PhotoSurveyError.invalidAck }
     }
 }

@@ -532,4 +532,50 @@ assertThat(photoFails { try PhotoAcknowledgement.verify(ack20, httpStatus: 201, 
 assertThat(photoFails { try PhotoAcknowledgement.verify(ack20, httpStatus: 201, expectedID: pending20.id, expectedSHA: "different") }, "foreign JPEG hash rejected")
 assertThat(photoFails { try PhotoAcknowledgement.verify(Data("{}".utf8), httpStatus: 201, expectedID: pending20.id, expectedSHA: pending20.photoSHA) }, "malformed ACK rejected")
 
-print("\(count) Swift math/CSV/OBD/ZIP/catalog/ECU/ECM/parked hold assertions passed (including header experiment and private photo contract)")
+
+// v2.1 private enrollment and completed drive contract, synthetic only.
+let linkToken21 = String(repeating: "a", count: 32)
+let link21 = URL(string: "asphalt-survey://enroll#endpoint=https%3A%2F%2Fexample.invalid%2Fasphalt-survey%2F&token=" + linkToken21)!
+let enrollment21 = try! PhotoEnrollment.parse(link21)
+assertThat(enrollment21.endpoint.absoluteString == "https://example.invalid/asphalt-survey/v1/photos" && enrollment21.token == linkToken21, "local fragment enrollment exact")
+for bad in [
+    "https://example.invalid/enroll#endpoint=https%3A%2F%2Fexample.invalid&token="+linkToken21,
+    "asphalt-survey://enroll?endpoint=https%3A%2F%2Fexample.invalid&token="+linkToken21,
+    "asphalt-survey://enroll#endpoint=http%3A%2F%2Fexample.invalid&token="+linkToken21,
+    "asphalt-survey://enroll#endpoint=https%3A%2F%2Fexample.invalid&token="+linkToken21+"&token="+linkToken21,
+    "asphalt-survey://other#endpoint=https%3A%2F%2Fexample.invalid&token="+linkToken21,
+    "asphalt-survey://enroll#endpoint=https%3A%2F%2Fexample.invalid&token=short",
+    "asphalt-survey://enroll#endpoint=https%3A%2F%2Fexample.invalid&token="+linkToken21+"&extra=x"
+] { assertThat(photoFails { _ = try PhotoEnrollment.parse(URL(string: bad)!) }, "bad enrollment rejected") }
+let csvHash21 = String(repeating: "b", count: 64)
+let zipHash21 = String(repeating: "c", count: 64)
+let csvName21 = "RoadSurvey-20260101-010101-abcdef12.csv"
+let id21 = DriveContract.recordingID(filename: csvName21, originalSHA: csvHash21)
+assertThat(UUID(uuidString: id21)?.uuidString.lowercased() == id21, "canonical stable recording ID")
+assertThat(id21 == DriveContract.recordingID(filename: csvName21, originalSHA: csvHash21), "same recording ID retry")
+assertThat(id21 != DriveContract.recordingID(filename: csvName21, originalSHA: zipHash21), "different source hash changes recording ID")
+let driveReq21 = try! DriveContract.request(base: enrollment21.base, token: linkToken21, id: id21, sha: zipHash21, bytes: 1024)
+assertThat(driveReq21.url?.absoluteString == "https://example.invalid/asphalt-survey/v1/drives", "drive route preserves prefix")
+assertThat(driveReq21.httpMethod == "POST" && driveReq21.value(forHTTPHeaderField: "Content-Type") == "application/zip", "raw ZIP upload contract")
+assertThat(driveReq21.value(forHTTPHeaderField: "X-Survey-Recording-Id") == id21 && driveReq21.value(forHTTPHeaderField: "X-Survey-SHA256") == zipHash21, "exact id and ZIP hash headers")
+assertThat(photoFails { _ = try DriveContract.request(base: enrollment21.base, token: linkToken21, id: id21, sha: zipHash21, bytes: DriveContract.maxZIP+1) }, "oversized ZIP rejected")
+let driveAck21 = try! JSONSerialization.data(withJSONObject: ["recording_id":id21, "sha256":zipHash21, "status":"quarantined"])
+let archiveAck21 = try! JSONSerialization.data(withJSONObject: ["recording_id":id21, "sha256":zipHash21, "status":"archived"])
+assertThat(!photoFails { try DriveContract.verify(driveAck21, httpStatus: 201, id: id21, sha: zipHash21) }, "exact new drive ACK")
+assertThat(!photoFails { try DriveContract.verify(driveAck21, httpStatus: 200, id: id21, sha: zipHash21) }, "exact duplicate drive ACK")
+assertThat(!photoFails { try DriveContract.verify(archiveAck21, httpStatus: 200, id: id21, sha: zipHash21) }, "exact already archived drive ACK")
+assertThat(photoFails { try DriveContract.verify(archiveAck21, httpStatus: 201, id: id21, sha: zipHash21) }, "new archived ACK rejected")
+for code in [202,301,401,409,410,413,429,500] {
+    assertThat(photoFails { try DriveContract.verify(driveAck21, httpStatus: code, id: id21, sha: zipHash21) }, "failed drive ACK cannot trigger cleanup")
+}
+assertThat(photoFails { try DriveContract.verify(driveAck21, httpStatus: 200, id: id21, sha: csvHash21) }, "wrong ZIP hash rejected")
+assertThat(photoFails { try DriveContract.verify(driveAck21, httpStatus: 200, id: "different", sha: zipHash21) }, "wrong recording ID rejected")
+
+assertThat(DriveContract.canCleanup(durableReceipt: true, requested: true, appOwned: true, id: id21, filename: csvName21, expectedSHA: csvHash21, actualSHA: csvHash21), "exact durable accepted source eligible for cleanup")
+assertThat(!DriveContract.canCleanup(durableReceipt: false, requested: true, appOwned: true, id: id21, filename: csvName21, expectedSHA: csvHash21, actualSHA: csvHash21), "no cleanup without durable receipt")
+assertThat(!DriveContract.canCleanup(durableReceipt: true, requested: false, appOwned: true, id: id21, filename: csvName21, expectedSHA: csvHash21, actualSHA: csvHash21), "retention choice holds source")
+assertThat(!DriveContract.canCleanup(durableReceipt: true, requested: true, appOwned: false, id: id21, filename: csvName21, expectedSHA: csvHash21, actualSHA: csvHash21), "arbitrary file excluded")
+assertThat(!DriveContract.canCleanup(durableReceipt: true, requested: true, appOwned: true, id: id21, filename: csvName21, expectedSHA: csvHash21, actualSHA: zipHash21), "changed source cannot be deleted")
+assertThat(!DriveContract.canCleanup(durableReceipt: true, requested: true, appOwned: true, id: "different", filename: csvName21, expectedSHA: csvHash21, actualSHA: csvHash21), "foreign recording ID cannot be deleted")
+
+print("\(count) Swift math/CSV/OBD/ZIP/catalog/ECU/ECM/parked hold assertions passed (including header experiment and private photo, enrollment and completed drive contracts)")

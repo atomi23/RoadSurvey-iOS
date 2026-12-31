@@ -9,7 +9,7 @@ struct RoadSurveyApp: App {
 
     var body: some Scene {
         WindowGroup {
-            SurveyView(recorder: recorder)
+            SurveyHome(recorder: recorder)
                 .onChange(of: scenePhase) { phase in
                     recorder.sceneChanged(phase)
                 }
@@ -181,7 +181,14 @@ private struct OBDDiscoveryView: View {
 struct SurveyView: View {
     @ObservedObject var recorder: RoadRecorder
     @State private var share: ExportItem?
-    @State private var photoSurveyPresented = false
+    @Environment(\.dismiss) private var dismiss
+    @AppStorage("photoSurveyHTTPSHost") private var savedHost = ""
+    @AppStorage("deleteConfirmedUploads") private var deleteConfirmedUploads = true
+    @State private var driveUploadSelection: URL?
+    @State private var driveUploadConfirm = false
+    @State private var driveUploading = false
+    @State private var driveStatus = ""
+    @State private var driveReceipts: [DriveReceipt] = []
     @State private var splitDirectory: URL?
     @State private var exportError: String?
     @State private var exportNotice: String?
@@ -191,7 +198,7 @@ struct SurveyView: View {
     @State private var deletePresented = false
     @State private var savedDays: [SessionCatalog.Day] = []
     @Environment(\.scenePhase) private var recordingListPhase
-    private var sharing: Bool { zipBusy || share != nil || splitDirectory != nil || zipDirectory != nil }
+    private var sharing: Bool { zipBusy || share != nil || splitDirectory != nil || zipDirectory != nil || driveUploading || driveUploadConfirm }
     private var sessionActionsBlocked: Bool {
         recorder.isRecording || recorder.requestingPermission || sharing || deletePresented
     }
@@ -263,7 +270,7 @@ struct SurveyView: View {
                             .font(.footnote.weight(.semibold))
                         Text("Display darf gesperrt werden. Standort läuft mit iOS-Anzeige weiter; Bewegung erfasst nur, solange iOS Daten liefert. Lücken stehen in der CSV. App nicht beenden. *Stöße sind Kandidaten, keine nachgewiesenen Schlaglöcher.")
                             .font(.footnote).foregroundStyle(.secondary)
-                        Text("Alle Daten bleiben lokal. Die CSV mit Standortdaten wird nur bewusst geteilt.")
+                        Text("Messfahrt bleibt lokal, bis du die Übertragung ausdrücklich freigibst.")
                             .font(.footnote).foregroundStyle(.secondary)
                     }
 
@@ -273,11 +280,24 @@ struct SurveyView: View {
                             .font(.caption2).foregroundStyle(.secondary)
                     }
 
-                    Button { photoSurveyPresented = true } label: {
-                        Label("Foto- & Detailmeldungen (privat)", systemImage: "camera")
-                    }.buttonStyle(.bordered).disabled(sessionActionsBlocked)
                     Divider()
                     Text("Gespeicherte Messungen").font(.headline)
+                    if !recorder.isRecording, let latest = recorder.sessions.first {
+                        Button { requestDriveUpload(latest) } label: {
+                            Label("Letzte Messfahrt an Projekt senden", systemImage: "icloud.and.arrow.up")
+                                .font(.headline).frame(maxWidth: .infinity)
+                        }.buttonStyle(.borderedProminent).tint(.teal).disabled(sessionActionsBlocked)
+                    }
+                    if driveUploading { ProgressView("Messfahrt wird übertragen …") }
+                    if !driveStatus.isEmpty { Text(driveStatus).font(.footnote).foregroundStyle(.secondary) }
+                    if !driveReceipts.isEmpty {
+                        DisclosureGroup("Bestätigte Übertragungen (" + String(driveReceipts.count) + ")") {
+                            ForEach(driveReceipts.prefix(20)) { item in
+                                Label(item.acceptedAt.formatted(date: .abbreviated, time: .shortened) + (item.cleaned ? " · lokal entfernt" : " · lokal erhalten"), systemImage: "checkmark.circle")
+                                    .font(.caption).foregroundStyle(.secondary)
+                            }
+                        }
+                    }
                     if zipBusy { ProgressView("ZIP wird lokal erstellt …").accessibilityLabel("ZIP wird lokal erstellt") }
                     if recorder.sessions.isEmpty {
                         Text("Noch keine Messung gespeichert.").foregroundStyle(.secondary)
@@ -296,20 +316,27 @@ struct SurveyView: View {
                     if let exportNotice = exportNotice { Text(exportNotice).font(.footnote).foregroundStyle(.secondary) }
                 }.padding(20)
             }
-            .onAppear { savedDays = SessionCatalog.days(recorder.sessions) }
+            .onAppear { savedDays = SessionCatalog.days(recorder.sessions); recoverDriveReceipts() }
             .onChange(of: recorder.sessions) { urls in savedDays = SessionCatalog.days(urls) }
             .onChange(of: recordingListPhase) { phase in
                 if phase == .active { savedDays = SessionCatalog.days(recorder.sessions) }
             }
-            .navigationTitle("ASPHALT · Survey")
+            .navigationTitle("Messfahrt")
             .navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Übersicht") { dismiss() }.disabled(sessionActionsBlocked) } }
+            .interactiveDismissDisabled(sessionActionsBlocked)
+            .alert("Messfahrt freigeben?", isPresented: $driveUploadConfirm, presenting: driveUploadSelection) { url in
+                Button("An Projekt senden") { uploadDrive(url) }
+                Button("Abbrechen", role: .cancel) { driveUploadSelection = nil }
+            } message: { _ in
+                Text("Die vollständige GPS-, Bewegungs- und gegebenenfalls OBD-Messung wird an den privaten Projektserver übertragen. " + (deleteConfirmedUploads ? "Nach eindeutiger Serverbestätigung wird die lokale Messdatei entfernt." : "Die lokale Datei bleibt erhalten."))
+            }
             .alert("Messung endgültig löschen?", isPresented: $deletePresented, presenting: pendingDeletion) { url in
                 Button("Löschen", role: .destructive) { confirmDelete(url) }
                 Button("Abbrechen", role: .cancel) { pendingDeletion = nil }
             } message: { url in
                 Text("Nur diese lokale Messung und ihr temporäres ZIP werden gelöscht. Bereits geteilte Kopien bleiben erhalten.\n" + url.lastPathComponent)
             }
-            .sheet(isPresented: $photoSurveyPresented) { PhotoSurveyView() }
             .sheet(item: $share, onDismiss: {
                 if let directory = splitDirectory {
                     try? FileManager.default.removeItem(at: directory)
@@ -346,6 +373,10 @@ struct SurveyView: View {
                             }
                             Spacer()
                             VStack(alignment: .trailing) {
+                                Button { requestDriveUpload(url) } label: {
+                                    Label("Senden", systemImage: "icloud.and.arrow.up").font(.subheadline)
+                                }.buttonStyle(.borderedProminent).tint(.teal)
+                                DisclosureGroup("Weitere Aktionen") {
                                 Button {
                                     guard !sessionActionsBlocked, recorder.sessions.contains(url) else { return }
                                     share = ExportItem(urls: [url])
@@ -378,11 +409,49 @@ struct SurveyView: View {
                                     Label("Löschen", systemImage: "trash").font(.caption)
                                 }.buttonStyle(.bordered)
                                  .accessibilityHint("Fragt vor dem endgültigen Löschen dieser Messung nach.")
+                                }
                             }
                         }
 
     }
 
+    private func requestDriveUpload(_ url: URL) {
+        guard !sessionActionsBlocked, recorder.sessions.contains(url), !recorder.isRecording else { return }
+        guard let ep = try? PhotoSubmission.endpoint(savedHost), PhotoTokenStore.get(ep) != nil else {
+            driveStatus = "Projektzugang fehlt. Bitte den persönlichen Einladungslink öffnen."; return
+        }
+        driveUploadSelection = url; driveUploadConfirm = true
+    }
+    private func uploadDrive(_ url: URL) {
+        guard driveUploadSelection == url, recorder.sessions.contains(url), !recorder.isRecording,
+              !recorder.requestingPermission, !driveUploading,
+              let ep = try? PhotoSubmission.endpoint(savedHost), let token = PhotoTokenStore.get(ep) else {
+            driveUploadSelection = nil; return
+        }
+        let base = savedHost, cleanup = deleteConfirmedUploads
+        driveUploadSelection = nil; driveUploading = true; driveStatus = "Messfahrt wird vorbereitet …"
+        Task {
+            defer { driveUploading = false }
+            do {
+                let receipt = try await DriveUpload.send(source: url, base: base, token: token, cleanup: cleanup)
+                driveReceipts = (try? DriveReceiptStore.list()) ?? [receipt]
+                recorder.refreshSessions()
+                driveStatus = receipt.cleaned ? "Messfahrt bestätigt. Lokale Messdatei entfernt." : "Messfahrt bestätigt. Lokale Datei erhalten."
+            } catch {
+                driveStatus = "Upload nicht bestätigt. Messfahrt bleibt lokal; erneut senden ist möglich. " + ((error as? PhotoSurveyError)?.localizedDescription ?? "")
+            }
+        }
+    }
+    private func recoverDriveReceipts() {
+        guard !recorder.isRecording, !recorder.requestingPermission, !driveUploading else { return }
+        let cleanup = deleteConfirmedUploads
+        driveUploading = true
+        Task {
+            let items = await Task.detached { try? DriveUpload.recover(cleanupEnabled: cleanup) }.value
+            if let items = items { driveReceipts = items; recorder.refreshSessions() }
+            driveUploading = false
+        }
+    }
     private func confirmDelete(_ url: URL) {
         defer { pendingDeletion = nil }
         guard pendingDeletion == url, !sharing else { return }
