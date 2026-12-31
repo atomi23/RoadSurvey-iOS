@@ -181,6 +181,7 @@ private struct OBDDiscoveryView: View {
 struct SurveyView: View {
     @ObservedObject var recorder: RoadRecorder
     @State private var share: ExportItem?
+    @State private var photoSurveyPresented = false
     @State private var splitDirectory: URL?
     @State private var exportError: String?
     @State private var exportNotice: String?
@@ -266,6 +267,15 @@ struct SurveyView: View {
                             .font(.footnote).foregroundStyle(.secondary)
                     }
 
+                    if let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String,
+                       let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String {
+                        Text("Version " + version + " (" + build + ")")
+                            .font(.caption2).foregroundStyle(.secondary)
+                    }
+
+                    Button { photoSurveyPresented = true } label: {
+                        Label("Foto- & Detailmeldungen (privat)", systemImage: "camera")
+                    }.buttonStyle(.bordered).disabled(sessionActionsBlocked)
                     Divider()
                     Text("Gespeicherte Messungen").font(.headline)
                     if zipBusy { ProgressView("ZIP wird lokal erstellt …").accessibilityLabel("ZIP wird lokal erstellt") }
@@ -299,6 +309,7 @@ struct SurveyView: View {
             } message: { url in
                 Text("Nur diese lokale Messung und ihr temporäres ZIP werden gelöscht. Bereits geteilte Kopien bleiben erhalten.\n" + url.lastPathComponent)
             }
+            .sheet(isPresented: $photoSurveyPresented) { PhotoSurveyView() }
             .sheet(item: $share, onDismiss: {
                 if let directory = splitDirectory {
                     try? FileManager.default.removeItem(at: directory)

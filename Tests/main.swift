@@ -487,4 +487,49 @@ gate23.stop()
 assertThat(gate23.ack(generation: gen23, success: true, now: 13.1) == .failed, "disconnect cannot confirm")
 assertThat(ELMHeaderRequest.enable.rawValue == "AT H1\r" && ELMHeaderRequest.restore.rawValue == "AT H0\r" && ELMHeaderRequest.baseline.rawValue == "0100\r", "only three experimental typed commands")
 
-print("\(count) Swift math/CSV/OBD/ZIP/catalog/ECU/ECM/parked hold assertions passed (including header experiment)")
+
+// Synthetic private-photo contract fixtures; never contact a server or read photos.
+func photoFails(_ block: () throws -> Void) -> Bool { do { try block(); return false } catch { return true } }
+let photoEndpoint20 = try! PhotoSubmission.endpoint("https://example.invalid/asphalt-survey/")
+assertThat(photoEndpoint20.absoluteString == "https://example.invalid/asphalt-survey/v1/photos", "HTTPS prefix preserved")
+for bad in ["http://example.invalid", "https://user:pass@example.invalid", "https://example.invalid/?x=secret", "https://example.invalid/#f", "https://example.invalid/a/../b", "https://example.invalid/a%2Fb"] {
+    assertThat(photoFails { _ = try PhotoSubmission.endpoint(bad) }, "invalid endpoint rejected")
+}
+assertThat(PhotoSubmission.validCell("cell-001") && PhotoSubmission.validCell("cell-375"), "known cell range")
+assertThat(!PhotoSubmission.validCell("cell-000") && !PhotoSubmission.validCell("cell-376") && !PhotoSubmission.validCell("cell-1"), "invalid tile rejected")
+assertThat(PhotoPoint(lat: 50, lon: 12, accuracy_m: nil).valid, "manual position has no fake accuracy")
+assertThat(!PhotoPoint(lat: 91, lon: 12, accuracy_m: nil).valid && !PhotoPoint(lat: 50, lon: 12, accuracy_m: -1).valid, "invalid position rejected")
+assertThat(PhotoSubmission.tokenValid(String(repeating: "a", count: 32)) && !PhotoSubmission.tokenValid("bad\nheader"), "bounded bearer tokens")
+let jpeg20 = Data([0xff,0xd8,0xff,0xe1,0x00,0x05,1,2,3,0xff,0xe2,0x00,0x04,8,9,0xff,0xfe,0x00,0x04,10,11,0xff,0xda,0x00,0x02,0x11,0xff,0x00,0x22,0xff,0xd0,0x33,0xff,0xd9])
+let clean20 = try! PhotoJPEG.withoutMetadata(jpeg20)
+assertThat(clean20 == Data([0xff,0xd8,0xff,0xda,0x00,0x02,0x11,0xff,0x00,0x22,0xff,0xd0,0x33,0xff,0xd9]), "strip metadata, preserve stuffed and restart scan data")
+assertThat(photoFails { _ = try PhotoJPEG.withoutMetadata(jpeg20 + Data([1])) }, "reject trailing data")
+assertThat(photoFails { _ = try PhotoJPEG.withoutMetadata(Data([0xff,0xd8,0xff,0xd9])) }, "reject missing scan")
+assertThat(photoFails { _ = try PhotoJPEG.withoutMetadata(Data([0xff,0xd8,0xff,0xe1,0xff,0xff,0xff,0xd9])) }, "reject malformed segment")
+let photoUUID20 = UUID(uuidString: "01234567-89ab-cdef-0123-456789abcdef")!
+assertThat(photoFails { _ = try PhotoSubmission.make(jpeg: clean20, category: .facade, comment: "", point: nil, cell: nil, building: nil, consent: false, privacyConfirmed: true) }, "explicit consent required")
+assertThat(photoFails { _ = try PhotoSubmission.make(jpeg: clean20, category: .facade, comment: "", point: nil, cell: nil, building: nil, consent: true, privacyConfirmed: false) }, "privacy confirmation required")
+let submission20 = try! PhotoSubmission.make(jpeg: clean20, category: .facade, comment: "synthetic", point: nil, cell: "cell-267", building: nil, consent: true, privacyConfirmed: true, id: photoUUID20)
+let shot20 = try! PhotoSubmission.make(jpeg: clean20, category: .facade, comment: "", point: nil, cell: nil, building: nil, consent: true, privacyConfirmed: true, shot: .front, bearing: 90)
+assertThat(shot20.shot_type == .front && shot20.view_direction_deg == 90, "explicit guided shot and direction")
+assertThat(photoFails { _ = try PhotoSubmission.make(jpeg: clean20, category: .facade, comment: "", point: nil, cell: nil, building: nil, consent: true, privacyConfirmed: true, shot: .front, bearing: 360) }, "invalid bearing rejected")
+let pending20 = try! PendingPhoto.make(submission20, endpoint: photoEndpoint20)
+let replay20 = try! JSONDecoder().decode(PendingPhoto.self, from: JSONEncoder().encode(pending20))
+assertThat(replay20.body == pending20.body && replay20.id == pending20.id && replay20.photoSHA == pending20.photoSHA, "offline retries preserve exact body/UUID/hash")
+let body20 = try! JSONSerialization.jsonObject(with: pending20.body) as! [String: Any]
+assertThat(Set(body20.keys) == Set(["submission_id","jpeg_b64","sha256","category","comment","cell_id"]), "optional location omitted without consent")
+assertThat((body20["submission_id"] as? String) == photoUUID20.uuidString.lowercased(), "canonical lowercase UUID")
+assertThat((body20["sha256"] as? String) == PhotoSubmission.digest(clean20), "hash exact JPEG bytes")
+let request20 = try! pending20.request(token: String(repeating: "a", count: 32))
+assertThat(request20.httpMethod == "POST" && request20.httpBody == pending20.body && request20.value(forHTTPHeaderField: "Content-Type") == "application/json", "exact JSON POST body")
+let ack20 = try! JSONSerialization.data(withJSONObject: ["submission_id": pending20.id, "status": "quarantined", "sha256": pending20.photoSHA])
+assertThat(!photoFails { try PhotoAcknowledgement.verify(ack20, httpStatus: 201, expectedID: pending20.id, expectedSHA: pending20.photoSHA) }, "new quarantine ACK")
+assertThat(!photoFails { try PhotoAcknowledgement.verify(ack20, httpStatus: 200, expectedID: pending20.id, expectedSHA: pending20.photoSHA) }, "idempotent quarantine ACK")
+for code in [202,301,401,403,409,410,500] {
+    assertThat(photoFails { try PhotoAcknowledgement.verify(ack20, httpStatus: code, expectedID: pending20.id, expectedSHA: pending20.photoSHA) }, "nonaccepted response retains queue")
+}
+assertThat(photoFails { try PhotoAcknowledgement.verify(ack20, httpStatus: 201, expectedID: "different", expectedSHA: pending20.photoSHA) }, "foreign UUID rejected")
+assertThat(photoFails { try PhotoAcknowledgement.verify(ack20, httpStatus: 201, expectedID: pending20.id, expectedSHA: "different") }, "foreign JPEG hash rejected")
+assertThat(photoFails { try PhotoAcknowledgement.verify(Data("{}".utf8), httpStatus: 201, expectedID: pending20.id, expectedSHA: pending20.photoSHA) }, "malformed ACK rejected")
+
+print("\(count) Swift math/CSV/OBD/ZIP/catalog/ECU/ECM/parked hold assertions passed (including header experiment and private photo contract)")

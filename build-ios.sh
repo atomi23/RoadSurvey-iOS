@@ -3,7 +3,7 @@ set -euo pipefail
 cd "$(dirname "$0")"
 out="${RUNNER_TEMP:-/tmp}/RoadSurvey-build"
 mkdir -p "$out" "$out/Payload"
-swiftc Sources/RoadMath.swift Sources/OBDMode01.swift Sources/ZipExport.swift Sources/SessionCatalog.swift Tests/main.swift -o "$out/math-tests"
+swiftc Sources/RoadMath.swift Sources/OBDMode01.swift Sources/ZipExport.swift Sources/SessionCatalog.swift Sources/PhotoSubmission.swift Tests/main.swift -o "$out/math-tests"
 zip_test_dir="$(mktemp -d "$out/zip-contract.XXXXXX")"
 ROAD_SURVEY_ZIP_TEST_DIR="$zip_test_dir" "$out/math-tests"
 unzip -t "$zip_test_dir/fixture.zip"
