@@ -1,0 +1,126 @@
+===== source commit =====
+85e799a05a4336b89bea6105b8eb2049c8d5428d
+===== tree =====
+a631c4b8dd7f1d54423a664d3cbd7ef4368e9f55
+===== origin/review/roadsurvey-2.1-ui-drive21 =====
+85e799a05a4336b89bea6105b8eb2049c8d5428d
+===== uname -a =====
+Darwin Grok-Build.local 25.6.0 Darwin Kernel Version 25.6.0: Fri Jul 31 19:16:43 PDT 2026; root:xnu-12377.161.14~5/RELEASE_ARM64_VMAPPLE arm64
+===== uname -m =====
+arm64
+===== xcodebuild -version =====
+Xcode 27.2
+Build version 27B52
+===== xcrun --sdk iphoneos --show-sdk-path =====
+/Applications/Xcode-27.2.app/Contents/Developer/Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS27.2.sdk
+===== xcrun --sdk iphoneos --show-sdk-version =====
+27.2
+===== exact test line =====
+431 Swift math/CSV/OBD/ZIP/catalog/ECU/ECM/parked hold assertions passed (including header experiment and private photo, enrollment and completed drive contracts)
+===== ZIP verification line =====
+ZIP native extraction, entries, DEFLATE, SHA256 and CRC32 verified
+===== BUILD SUCCEEDED =====
+** BUILD SUCCEEDED **
+===== EXIT_CODE =====
+EXIT_CODE=0
+===== IPA path/size =====
+-rw-r--r--  1 lume  wheel  609735 Dec 31 09:10 /tmp/RoadSurvey-v2.1.0-runner/RoadSurvey-build/RoadSurvey-unsigned.ipa
+-rw-r--r--  1 lume  wheel     137 Dec 31 09:10 /tmp/RoadSurvey-v2.1.0-runner/RoadSurvey-build/RoadSurvey-unsigned.ipa.sha256
+size=609735 bytes
+===== unzip -t =====
+Archive:  /tmp/RoadSurvey-v2.1.0-runner/RoadSurvey-build/RoadSurvey-unsigned.ipa
+    testing: Payload/                 OK
+    testing: Payload/RoadSurvey.app/   OK
+    testing: Payload/RoadSurvey.app/AppIcon60x60@2x.png   OK
+    testing: Payload/RoadSurvey.app/RoadSurvey   OK
+    testing: Payload/RoadSurvey.app/Assets.car   OK
+    testing: Payload/RoadSurvey.app/AppIcon76x76@2x~ipad.png   OK
+    testing: Payload/RoadSurvey.app/Info.plist   OK
+    testing: Payload/RoadSurvey.app/PkgInfo   OK
+No errors detected in compressed data of /tmp/RoadSurvey-v2.1.0-runner/RoadSurvey-build/RoadSurvey-unsigned.ipa.
+===== unzip -l =====
+Archive:  /tmp/RoadSurvey-v2.1.0-runner/RoadSurvey-build/RoadSurvey-unsigned.ipa
+  Length      Date    Time    Name
+---------  ---------- -----   ----
+        0  12-31-2026 09:10   Payload/
+        0  12-31-2026 09:10   Payload/RoadSurvey.app/
+     4103  12-31-2026 09:10   Payload/RoadSurvey.app/AppIcon60x60@2x.png
+  2647352  12-31-2026 09:10   Payload/RoadSurvey.app/RoadSurvey
+    32008  12-31-2026 09:10   Payload/RoadSurvey.app/Assets.car
+     5080  12-31-2026 09:10   Payload/RoadSurvey.app/AppIcon76x76@2x~ipad.png
+     3347  12-31-2026 09:10   Payload/RoadSurvey.app/Info.plist
+        8  12-31-2026 09:10   Payload/RoadSurvey.app/PkgInfo
+---------                     -------
+  2691898                     8 files
+===== shasum -a 256 =====
+4a32e850ffc9190d1946a6903a3ddc9922eac1287f6b34e41cc11e3f2a52bc2f  /tmp/RoadSurvey-v2.1.0-runner/RoadSurvey-build/RoadSurvey-unsigned.ipa
+===== CFBundleIdentifier =====
+com.asphaltpakt.roadsurvey
+===== MinimumOSVersion =====
+16.0
+===== CFBundleShortVersionString =====
+2.1.0
+===== CFBundleVersion =====
+12
+===== CFBundleURLTypes =====
+Array {
+    Dict {
+        CFBundleURLName = com.asphaltpakt.roadsurvey.enrollment
+        CFBundleURLSchemes = Array {
+            asphalt-survey
+        }
+    }
+}
+===== CFBundleURLSchemes =====
+Array {
+    asphalt-survey
+}
+===== CFBundleURLName =====
+com.asphaltpakt.roadsurvey.enrollment
+===== CFBundleIcons =====
+Dict {
+    CFBundlePrimaryIcon = Dict {
+        CFBundleIconFiles = Array {
+            AppIcon60x60
+        }
+        CFBundleIconName = AppIcon
+    }
+}
+===== CFBundleIcons~ipad =====
+Dict {
+    CFBundlePrimaryIcon = Dict {
+        CFBundleIconFiles = Array {
+            AppIcon60x60
+            AppIcon76x76
+        }
+    }
+}
+===== AppIcon files =====
+-rw-r--r--  1 lume  wheel   4103 Dec 31 09:10 /tmp/RoadSurvey-v2.1.0-runner/RoadSurvey-build/DD/Build/Products/Release-iphoneos/RoadSurvey.app/AppIcon60x60@2x.png
+-rw-r--r--  1 lume  wheel   5080 Dec 31 09:10 /tmp/RoadSurvey-v2.1.0-runner/RoadSurvey-build/DD/Build/Products/Release-iphoneos/RoadSurvey.app/AppIcon76x76@2x~ipad.png
+-rw-r--r--  1 lume  wheel  32008 Dec 31 09:10 /tmp/RoadSurvey-v2.1.0-runner/RoadSurvey-build/DD/Build/Products/Release-iphoneos/RoadSurvey.app/Assets.car
+===== UIBackgroundModes =====
+Array {
+    location
+    bluetooth-central
+}
+===== NSBluetoothAlwaysUsageDescription =====
+Optional: Suche nach deinem ausgewählten OBD-Bluetooth-Adapter im Stand. Nach erfolgreicher Standprüfung können während einer bewusst gestarteten Messfahrt unterstützte OBD-II-Geschwindigkeit und Drehzahl gelesen werden. Keine Fahrzeugsteuerung, kein Upload.
+===== NSLocationWhenInUseUsageDescription =====
+Für die freiwillige Messfahrt werden deine GPS-Position, Richtung und Geschwindigkeit lokal gespeichert, um Unebenheiten Straßenabschnitten zuzuordnen. Eine gestartete Fahrt verwendet Standortdaten auch bei gesperrtem Display, solange iOS die Aufzeichnung zulässt. Kein automatischer Upload. Für eine private Fotomeldung kann ein einmaliger Standort nur auf ausdrücklichen Wunsch erfasst und separat freigegeben werden.
+===== NSCameraUsageDescription =====
+Nur bewusst aufgenommene Fotos für freiwillige private Projektmeldungen. Vorschau und Freigabe vor jeder Übertragung.
+===== NSLocationAlwaysUsageDescription =====
+Print: Entry, ":NSLocationAlwaysUsageDescription", Does Not Exist
+===== NSLocationAlwaysAndWhenInUseUsageDescription =====
+Print: Entry, ":NSLocationAlwaysAndWhenInUseUsageDescription", Does Not Exist
+===== lipo -archs =====
+arm64
+===== file =====
+/tmp/RoadSurvey-v2.1.0-runner/RoadSurvey-build/DD/Build/Products/Release-iphoneos/RoadSurvey.app/RoadSurvey: Mach-O 64-bit executable arm64
+===== codesign -dv =====
+/tmp/RoadSurvey-v2.1.0-runner/RoadSurvey-build/DD/Build/Products/Release-iphoneos/RoadSurvey.app: code object is not signed at all
+===== Signing credentials used =====
+none (CODE_SIGNING_ALLOWED=NO)
+===== no device/ECU claim =====
+Synthetic native tests only. No actual device or ECU test claimed.
