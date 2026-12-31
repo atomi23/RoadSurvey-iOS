@@ -211,6 +211,60 @@ struct SurveyView: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
+                    recordingPanel
+                    savedMeasurements
+                }.padding(20)
+            }
+            .onAppear { savedDays = SessionCatalog.days(recorder.sessions); recoverDriveReceipts() }
+            .onChange(of: recorder.sessions) { urls in savedDays = SessionCatalog.days(urls) }
+            .onChange(of: recordingListPhase) { phase in
+                if phase == .active { savedDays = SessionCatalog.days(recorder.sessions) }
+            }
+            .navigationTitle("Messfahrt")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Übersicht") { dismiss() }.disabled(sessionActionsBlocked) } }
+            .interactiveDismissDisabled(sessionActionsBlocked)
+            .alert("Messfahrt freigeben?", isPresented: $driveUploadConfirm, presenting: driveUploadSelection) { url in
+                Button("An Projekt senden") { uploadDrive(url) }
+                Button("Abbrechen", role: .cancel) { driveUploadSelection = nil }
+            } message: { _ in
+                Text("Die vollständige GPS-, Bewegungs- und gegebenenfalls OBD-Messung wird an den privaten Projektserver übertragen. " + (deleteConfirmedUploads ? "Nach eindeutiger Serverbestätigung wird die lokale Messdatei entfernt." : "Die lokale Datei bleibt erhalten."))
+            }
+            .alert("Messung endgültig löschen?", isPresented: $deletePresented, presenting: pendingDeletion) { url in
+                Button("Löschen", role: .destructive) { confirmDelete(url) }
+                Button("Abbrechen", role: .cancel) { pendingDeletion = nil }
+            } message: { url in
+                Text("Nur diese lokale Messung und ihr temporäres ZIP werden gelöscht. Bereits geteilte Kopien bleiben erhalten.\n" + url.lastPathComponent)
+            }
+            .sheet(item: $share, onDismiss: {
+                if let directory = splitDirectory {
+                    try? FileManager.default.removeItem(at: directory)
+                    splitDirectory = nil
+                }
+                if let directory = zipDirectory {
+                    ZipExport.discardTemporaryDirectory(directory)
+                    zipDirectory = nil
+                }
+            }) { item in
+                if let data = item.mailData, let url = item.urls.first {
+                    MailComposeSheet(url: url, data: data) { message, failed in
+                        if failed { exportError = message } else { exportNotice = message }
+                        share = nil
+                    }
+                } else {
+                    ShareSheet(urls: item.urls)
+                }
+            }
+        }
+    }
+
+    private var versionLabel: String {
+        let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "?"
+        let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "?"
+        return "Version " + version + " (" + build + ")"
+    }
+    private var recordingPanel: some View {
+        VStack(alignment: .leading, spacing: 18) {
                     HStack {
                         Image(systemName: recorder.isRecording ? "record.circle.fill" : "road.lanes")
                             .font(.system(size: 36))
@@ -274,12 +328,12 @@ struct SurveyView: View {
                             .font(.footnote).foregroundStyle(.secondary)
                     }
 
-                    if let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String,
-                       let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String {
-                        Text("Version " + version + " (" + build + ")")
-                            .font(.caption2).foregroundStyle(.secondary)
-                    }
+                    Text(versionLabel).font(.caption2).foregroundStyle(.secondary)
 
+        }
+    }
+    private var savedMeasurements: some View {
+        VStack(alignment: .leading, spacing: 12) {
                     Divider()
                     Text("Gespeicherte Messungen").font(.headline)
                     if !recorder.isRecording, let latest = recorder.sessions.first {
@@ -292,10 +346,7 @@ struct SurveyView: View {
                     if !driveStatus.isEmpty { Text(driveStatus).font(.footnote).foregroundStyle(.secondary) }
                     if !driveReceipts.isEmpty {
                         DisclosureGroup("Bestätigte Übertragungen (" + String(driveReceipts.count) + ")") {
-                            ForEach(driveReceipts.prefix(20)) { item in
-                                Label(item.acceptedAt.formatted(date: .abbreviated, time: .shortened) + (item.cleaned ? " · lokal entfernt" : " · lokal erhalten"), systemImage: "checkmark.circle")
-                                    .font(.caption).foregroundStyle(.secondary)
-                            }
+                            ForEach(Array(driveReceipts.prefix(20))) { item in receiptRow(item) }
                         }
                     }
                     if zipBusy { ProgressView("ZIP wird lokal erstellt …").accessibilityLabel("ZIP wird lokal erstellt") }
@@ -314,49 +365,13 @@ struct SurveyView: View {
                     .disabled(sessionActionsBlocked)
                     if let exportError = exportError { Text(exportError).font(.footnote).foregroundStyle(.red) }
                     if let exportNotice = exportNotice { Text(exportNotice).font(.footnote).foregroundStyle(.secondary) }
-                }.padding(20)
-            }
-            .onAppear { savedDays = SessionCatalog.days(recorder.sessions); recoverDriveReceipts() }
-            .onChange(of: recorder.sessions) { urls in savedDays = SessionCatalog.days(urls) }
-            .onChange(of: recordingListPhase) { phase in
-                if phase == .active { savedDays = SessionCatalog.days(recorder.sessions) }
-            }
-            .navigationTitle("Messfahrt")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Übersicht") { dismiss() }.disabled(sessionActionsBlocked) } }
-            .interactiveDismissDisabled(sessionActionsBlocked)
-            .alert("Messfahrt freigeben?", isPresented: $driveUploadConfirm, presenting: driveUploadSelection) { url in
-                Button("An Projekt senden") { uploadDrive(url) }
-                Button("Abbrechen", role: .cancel) { driveUploadSelection = nil }
-            } message: { _ in
-                Text("Die vollständige GPS-, Bewegungs- und gegebenenfalls OBD-Messung wird an den privaten Projektserver übertragen. " + (deleteConfirmedUploads ? "Nach eindeutiger Serverbestätigung wird die lokale Messdatei entfernt." : "Die lokale Datei bleibt erhalten."))
-            }
-            .alert("Messung endgültig löschen?", isPresented: $deletePresented, presenting: pendingDeletion) { url in
-                Button("Löschen", role: .destructive) { confirmDelete(url) }
-                Button("Abbrechen", role: .cancel) { pendingDeletion = nil }
-            } message: { url in
-                Text("Nur diese lokale Messung und ihr temporäres ZIP werden gelöscht. Bereits geteilte Kopien bleiben erhalten.\n" + url.lastPathComponent)
-            }
-            .sheet(item: $share, onDismiss: {
-                if let directory = splitDirectory {
-                    try? FileManager.default.removeItem(at: directory)
-                    splitDirectory = nil
-                }
-                if let directory = zipDirectory {
-                    ZipExport.discardTemporaryDirectory(directory)
-                    zipDirectory = nil
-                }
-            }) { item in
-                if let data = item.mailData, let url = item.urls.first {
-                    MailComposeSheet(url: url, data: data) { message, failed in
-                        if failed { exportError = message } else { exportNotice = message }
-                        share = nil
-                    }
-                } else {
-                    ShareSheet(urls: item.urls)
-                }
-            }
         }
+    }
+    private func receiptRow(_ item: DriveReceipt) -> some View {
+        let date = item.acceptedAt.formatted(date: .abbreviated, time: .shortened)
+        let state = item.cleaned ? "lokal entfernt" : "lokal erhalten"
+        return Label(date + " · " + state, systemImage: "checkmark.circle")
+            .font(.caption).foregroundStyle(.secondary)
     }
 
     private func savedTripRow(_ trip: SessionCatalog.Trip) -> some View {
